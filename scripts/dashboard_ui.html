@@ -1,0 +1,2515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>古猶今 — 正字・正仮名</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --surface: #121722;
+    --surface-2: #0e121b;
+    --surface-hover: #181f2e;
+    --border: #222a3b;
+    --border-strong: #2f3a52;
+    --text: #eaeef6;
+    --text-soft: #b9c3d6;
+    --muted: #7f8ca4;
+    --gold: #e8b86d;
+    --gold-bg: rgba(232, 184, 109, 0.16);
+    --gold-border: rgba(232, 184, 109, 0.36);
+    --mint: #7cd992;
+    --mint-bg: rgba(124, 217, 146, 0.13);
+    --mint-border: rgba(124, 217, 146, 0.34);
+    --blue: #7aa8ff;
+    --blue-bg: rgba(122, 168, 255, 0.14);
+    --coral: #f27c8c;
+    --coral-bg: rgba(242, 124, 140, 0.22);
+    --radius: 14px;
+    --radius-sm: 9px;
+    --font-ui: "Inter", "Noto Sans JP", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-jp: "Noto Serif JP", "Yu Mincho", "Hiragino Mincho ProN", "Shippori Mincho", serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 16px 18px 48px;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-bottom: 14px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+  }
+
+  .brand .jp-mark {
+    font-family: var(--font-jp);
+    color: var(--gold);
+    font-size: 1.38rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  .brand .sub {
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 400;
+  }
+
+  .status-pills {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-soft);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pill.engine {
+    color: var(--gold);
+    border-color: var(--gold-border);
+    background: rgba(232, 184, 109, 0.08);
+  }
+
+  .pill.training-active {
+    color: var(--mint);
+    border-color: var(--mint-border);
+    background: var(--mint-bg);
+  }
+
+  .pill.idle {
+    color: var(--muted);
+  }
+
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+    flex-shrink: 0;
+  }
+
+  .dot.live {
+    background: var(--mint);
+    box-shadow: 0 0 0 3px rgba(124, 217, 146, 0.22);
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.9); }
+  }
+
+  /* Top-level Tabs */
+  .tabs {
+    display: inline-flex;
+    gap: 6px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 4px;
+    margin-bottom: 18px;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .tab-btn {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font-ui);
+    font-weight: 600;
+    font-size: 0.88rem;
+    padding: 8px 16px;
+    border-radius: 9px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.16s ease;
+  }
+
+  .tab-btn:hover {
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.03);
+  }
+
+  .tab-btn.active {
+    background: var(--surface-hover);
+    color: var(--text);
+    border-color: var(--border-strong);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  }
+
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  /* Cards & Layout */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .card-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -0.01em;
+  }
+
+  .card-desc {
+    margin: 3px 0 0;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  /* Playground */
+  .presets-label {
+    font-size: 0.74rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 14px;
+  }
+
+  .chip {
+    appearance: none;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text-soft);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 0.79rem;
+    font-family: var(--font-ui);
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .chip:hover {
+    border-color: var(--gold-border);
+    color: var(--gold);
+    background: rgba(232, 184, 109, 0.08);
+  }
+
+  .controls-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: stretch;
+    padding: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    margin-bottom: 16px;
+  }
+
+  .ctrl {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 150px;
+    flex: 1 1 160px;
+  }
+
+  .ctrl label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+  }
+
+  .ctrl select {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 0.82rem;
+    font-family: var(--font-ui);
+    outline: none;
+    cursor: pointer;
+  }
+
+  .ctrl select:focus {
+    border-color: var(--gold);
+  }
+
+  .ctrl-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    align-self: flex-end;
+    padding: 7px 11px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    font-size: 0.81rem;
+    color: var(--text-soft);
+    cursor: pointer;
+    user-select: none;
+    min-height: 35px;
+  }
+
+  .ctrl-check input {
+    accent-color: var(--gold);
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  .io-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .io-pane {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .io-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    min-height: 28px;
+  }
+
+  .io-label {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-soft);
+  }
+
+  .io-label span.jp {
+    color: var(--muted);
+    font-weight: 400;
+    margin-left: 4px;
+  }
+
+  textarea.pg-input {
+    width: 100%;
+    min-height: 156px;
+    padding: 14px 15px;
+    border-radius: 12px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-2);
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-size: 1.03rem;
+    line-height: 1.75;
+    resize: vertical;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  textarea.pg-input:focus {
+    border-color: var(--blue);
+  }
+
+  .pg-output {
+    min-height: 156px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--gold-border);
+    background: linear-gradient(180deg, #10141f 0%, #0d111a 100%);
+    color: #f6f2e9;
+    font-family: var(--font-jp);
+    font-size: 1.16rem;
+    line-height: 1.9;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .pg-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 2px;
+  }
+
+  .pg-meta {
+    font-size: 0.78rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pg-meta strong {
+    color: var(--mint);
+    font-weight: 600;
+  }
+
+  .btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 13px;
+    border-radius: 8px;
+    font-family: var(--font-ui);
+    font-size: 0.81rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-hover);
+    color: var(--text);
+    transition: all 0.15s ease;
+  }
+
+  .btn:hover {
+    border-color: var(--blue);
+    background: #1d273b;
+  }
+
+  .btn.primary {
+    background: var(--gold-bg);
+    border-color: var(--gold-border);
+    color: var(--gold);
+  }
+
+  .btn.primary:hover {
+    background: rgba(232, 184, 109, 0.24);
+  }
+
+  .btn.copied {
+    background: var(--mint-bg);
+    border-color: var(--mint-border);
+    color: var(--mint);
+  }
+
+  .btn.sm {
+    padding: 5px 10px;
+    font-size: 0.76rem;
+  }
+
+  /* Character diff highlights */
+  .diff-chg {
+    background: var(--gold-bg);
+    color: #ffe0a3;
+    border-bottom: 1px solid rgba(232, 184, 109, 0.55);
+    border-radius: 3px;
+    padding: 0 1px;
+  }
+
+  .diff-bad {
+    background: var(--coral-bg);
+    color: #ffb8c3;
+    border-bottom: 1px solid rgba(242, 124, 140, 0.65);
+    border-radius: 3px;
+    padding: 0 2px;
+    font-weight: 700;
+  }
+
+  /* AI Word Decisions */
+  .decisions-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
+    gap: 11px;
+  }
+
+  .decision-card {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 12px 13px;
+  }
+
+  .decision-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 9px;
+  }
+
+  .decision-arrow {
+    font-family: var(--font-jp);
+    font-size: 1.04rem;
+    font-weight: 700;
+    color: var(--gold);
+  }
+
+  .decision-arrow .src {
+    color: var(--text-soft);
+    font-weight: 500;
+  }
+
+  .conf-pill {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--mint-bg);
+    color: var(--mint);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cand-row {
+    display: grid;
+    grid-template-columns: minmax(70px, auto) 1fr 44px;
+    align-items: center;
+    gap: 8px;
+    margin: 5px 0;
+    font-size: 0.79rem;
+  }
+
+  .cand-form {
+    font-family: var(--font-jp);
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  .cand-gloss {
+    font-size: 0.72rem;
+    color: var(--muted);
+    margin-top: 1px;
+    line-height: 1.3;
+  }
+
+  .cand-bar-track {
+    height: 6px;
+    background: #1a2130;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .cand-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: #465878;
+  }
+
+  .cand-bar-fill.top {
+    background: linear-gradient(90deg, #5cc7a8, var(--mint));
+  }
+
+  .cand-pct {
+    text-align: right;
+    color: var(--text-soft);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.75rem;
+  }
+
+  .empty-note {
+    padding: 14px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    border: 1px dashed var(--border-strong);
+    color: var(--muted);
+    font-size: 0.85rem;
+    text-align: center;
+  }
+
+  /* Leaderboard Hero KPIs */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 11px;
+    margin-bottom: 16px;
+  }
+
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 15px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .kpi-card.highlight {
+    border-color: var(--gold-border);
+    background: linear-gradient(160deg, rgba(232, 184, 109, 0.08), var(--surface) 60%);
+  }
+
+  .kpi-label {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .kpi-value {
+    font-size: 1.55rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+    line-height: 1.15;
+  }
+
+  .kpi-value.mint { color: var(--mint); }
+  .kpi-value.gold { color: var(--gold); }
+
+  .kpi-sub {
+    margin-top: 5px;
+    font-size: 0.75rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Mode & Filter Pill Bars */
+  .seg-bar {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .seg-btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--muted);
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 0.79rem;
+    font-weight: 600;
+    font-family: var(--font-ui);
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .seg-btn:hover {
+    color: var(--text);
+    border-color: var(--border-strong);
+  }
+
+  .seg-btn.active {
+    background: var(--gold-bg);
+    border-color: var(--gold-border);
+    color: var(--gold);
+  }
+
+  /* Public Head-to-Head Comparison */
+  .h2h-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .h2h-row {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 13px 15px;
+    transition: border-color 0.15s;
+  }
+
+  .h2h-row.ours {
+    border-color: var(--mint-border);
+    background: linear-gradient(90deg, rgba(124, 217, 146, 0.08) 0%, var(--surface-2) 65%);
+  }
+
+  .h2h-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .h2h-name-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .h2h-name {
+    font-weight: 700;
+    font-size: 0.94rem;
+    color: var(--text);
+  }
+
+  .tag-ours {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--mint-bg);
+    border: 1px solid var(--mint-border);
+    color: var(--mint);
+  }
+
+  .tag-record {
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--mint-bg);
+    color: var(--mint);
+    border: 1px solid var(--mint-border);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tag-record.base {
+    background: var(--gold-bg);
+    color: var(--gold);
+    border-color: var(--gold-border);
+  }
+
+  .tag-record.muted {
+    background: var(--surface);
+    color: var(--muted);
+    border-color: var(--border);
+  }
+
+  .h2h-bar-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 9px;
+  }
+
+  .bar-track {
+    height: 11px;
+    background: #1a2132;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #4b628c, #6986b8);
+    transition: width 0.35s ease;
+  }
+
+  .bar-fill.ours {
+    background: linear-gradient(90deg, var(--gold), var(--mint));
+  }
+
+  .bar-fill.mint {
+    background: linear-gradient(90deg, #54bf9b, var(--mint));
+  }
+
+  .bar-fill.warn {
+    background: linear-gradient(90deg, var(--gold), var(--coral));
+  }
+
+  .h2h-score {
+    font-size: 0.96rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .h2h-score span {
+    font-size: 0.76rem;
+    font-weight: 500;
+    color: var(--muted);
+    margin-left: 4px;
+  }
+
+  .h2h-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 0.78rem;
+  }
+
+  .h2h-note {
+    color: var(--muted);
+  }
+
+  .h2h-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    color: var(--text-soft);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .h2h-metrics span b {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .footnote {
+    margin-top: 12px;
+    font-size: 0.77rem;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  /* Tables */
+  .table-wrap {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  th, td {
+    text-align: left;
+    padding: 10px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+
+  th {
+    color: var(--muted);
+    font-size: 0.73rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+  }
+
+  td.num, th.num { text-align: right; }
+
+  tbody tr.clickable {
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+
+  tbody tr.clickable:hover {
+    background: var(--surface-hover);
+  }
+
+  tbody tr.selected {
+    background: rgba(122, 168, 255, 0.1);
+  }
+
+  tbody tr.best-row td:first-child {
+    box-shadow: inset 3px 0 0 var(--mint);
+  }
+
+  .stage-name {
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .ds-pill {
+    display: inline-block;
+    margin-left: 7px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 0.71rem;
+    font-weight: 600;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+
+  .exact-cell {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .mini-bar {
+    width: 64px;
+    height: 7px;
+    background: #1a2132;
+    border-radius: 999px;
+    overflow: hidden;
+    display: inline-block;
+  }
+
+  .mini-bar > div {
+    height: 100%;
+    border-radius: 999px;
+  }
+
+  .miss-zero {
+    color: var(--mint);
+    font-weight: 700;
+  }
+
+  .miss-some {
+    color: var(--gold);
+    font-weight: 700;
+  }
+
+  /* Failure Inspector Drawer */
+  .drawer {
+    margin-top: 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    padding: 15px;
+    display: none;
+  }
+
+  .drawer.open { display: block; }
+
+  .drawer-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-bottom: 11px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .drawer-title {
+    font-weight: 700;
+    font-size: 0.92rem;
+    color: var(--text);
+  }
+
+  .drawer-sub {
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .perfect-banner {
+    padding: 16px;
+    border-radius: 10px;
+    background: var(--mint-bg);
+    border: 1px solid var(--mint-border);
+    color: var(--mint);
+    font-weight: 700;
+    text-align: center;
+    font-size: 0.94rem;
+  }
+
+  .fail-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 480px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+
+  .fail-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--coral);
+    border-radius: 10px;
+    padding: 11px 13px;
+  }
+
+  .fail-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 7px;
+    font-size: 0.74rem;
+  }
+
+  .fail-cat {
+    color: var(--gold);
+    font-weight: 600;
+  }
+
+  .fail-id {
+    color: var(--muted);
+    font-family: var(--font-mono);
+  }
+
+  .fail-line {
+    display: grid;
+    grid-template-columns: 82px 1fr;
+    gap: 8px;
+    margin: 4px 0;
+    align-items: baseline;
+  }
+
+  .fail-lbl {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .fail-txt {
+    font-family: var(--font-jp);
+    font-size: 0.95rem;
+    line-height: 1.65;
+    word-break: break-word;
+  }
+
+  .fail-txt.expected { color: var(--mint); }
+
+  /* Category Breakdown */
+  .cat-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+    gap: 10px 22px;
+  }
+
+  .cat-row {
+    display: grid;
+    grid-template-columns: minmax(175px, 1fr) 120px 58px;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.83rem;
+  }
+
+  .cat-name {
+    color: var(--text-soft);
+    font-weight: 500;
+  }
+
+  .cat-name span {
+    color: var(--muted);
+    font-size: 0.75rem;
+    margin-left: 4px;
+  }
+
+  .cat-pct {
+    text-align: right;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* System & Training */
+  .stat-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.86rem;
+  }
+
+  .stat-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .stat-k {
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .stat-v {
+    color: var(--text);
+    font-weight: 600;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .badge-soft {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+
+  .badge-soft.mint { background: var(--mint-bg); color: var(--mint); border: 1px solid var(--mint-border); }
+  .badge-soft.gold { background: var(--gold-bg); color: var(--gold); border: 1px solid var(--gold-border); }
+  .badge-soft.blue { background: var(--blue-bg); color: var(--blue); border: 1px solid rgba(122, 168, 255, 0.35); }
+
+  .gpu-meter {
+    margin-top: 6px;
+  }
+
+  .gpu-meter-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.78rem;
+    color: var(--text-soft);
+    margin-bottom: 5px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .train-idle-box {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 14px 16px;
+    border-radius: 11px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+  }
+
+  .train-idle-title {
+    font-weight: 600;
+    color: var(--text-soft);
+    font-size: 0.9rem;
+  }
+
+  .train-idle-sub {
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+
+  details.train-details {
+    margin-top: 12px;
+  }
+
+  details.train-details > summary {
+    cursor: pointer;
+    color: var(--blue);
+    font-size: 0.83rem;
+    font-weight: 600;
+    padding: 6px 2px;
+    user-select: none;
+  }
+
+  .train-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin: 12px 0 14px;
+  }
+
+  .train-kpi {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+
+  .train-kpi .k { font-size: 0.72rem; color: var(--muted); font-weight: 600; }
+  .train-kpi .v { font-size: 1.15rem; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .train-kpi .s { font-size: 0.73rem; color: var(--muted); margin-top: 2px; }
+
+  svg.loss-chart {
+    width: 100%;
+    height: 220px;
+    display: block;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+
+  .chart-legend {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    font-size: 0.76rem;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+
+  .legend-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    margin-right: 5px;
+    vertical-align: middle;
+  }
+
+  /* Responsive */
+  @media (max-width: 960px) {
+    .kpi-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 760px) {
+    .wrap { padding: 12px 12px 36px; }
+    .io-grid, .grid-2 { grid-template-columns: 1fr; }
+    .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tabs { width: 100%; }
+    .tab-btn { flex: 1 1 auto; text-align: center; padding: 8px 10px; font-size: 0.82rem; }
+    .fail-line { grid-template-columns: 1fr; gap: 2px; }
+    .cat-row { grid-template-columns: 1fr 90px 52px; }
+    .mini-bar { display: none; }
+    .brand .sub { display: none; }
+  }
+
+  @media (max-width: 460px) {
+    .kpi-strip { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>
+        <span class="jp-mark">古猶今</span>
+        <span>正字・正仮名</span>
+      </h1>
+      <span class="sub">Historical Japanese Orthography Converter</span>
+    </div>
+    <div class="status-pills">
+      <button type="button" class="pill" id="btn-gpu-turbo" title="Toggle BF16 GPU Turbo Mode (0 GB VRAM when OFF; auto-unloads after 5 min idle)" style="cursor:pointer;display:none;border-color:var(--border-strong);background:var(--surface-2);color:var(--text);">⚡ GPU Turbo: OFF</button>
+      <span class="pill engine" id="pill-engine">CPU Hybrid v7</span>
+      <span class="pill idle" id="pill-training"><span class="dot" id="train-dot"></span><span id="train-pill-text">Idle</span></span>
+      <span class="pill" id="clock" style="color:var(--muted)">--:--:--</span>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Dashboard sections">
+    <button class="tab-btn active" role="tab" aria-selected="true" data-tab="playground" onclick="switchTab('playground')">⚡ Playground</button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="leaderboard" onclick="switchTab('leaderboard')">🏆 Leaderboard</button>
+    <button class="tab-btn" role="tab" aria-selected="false" data-tab="system" onclick="switchTab('system')">🖥️ System &amp; Training</button>
+  </nav>
+
+  <!-- ==================== TAB 1: PLAYGROUND ==================== -->
+  <section id="tab-playground" class="tab-pane active" role="tabpanel">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Live Historical Japanese Converter</h2>
+          <p class="card-desc">Convert modern Japanese into classical Kyūjitai kanji and historical kana (正字・歴史的仮名遣い) on local CPU.</p>
+        </div>
+      </div>
+
+      <div class="presets-label">Try an example</div>
+      <div class="chips">
+        <button type="button" class="chip" data-sample="サイバー攻撃による情報漏えいとデータ改ざん、隠ぺいの破たんを調査した。">交ぜ書き補正 (漏えい・改ざん・隠ぺい・破たん)</button>
+        <button type="button" class="chip" data-sample="庭にいる猫は餌がいるので、コンピューターでファッションをチェックした。">猫とコンピューター (ゐる/いる &amp; 外来語)</button>
+        <button type="button" class="chip" data-sample="画家は画面を細かく区画し、画期的な構図を生み出した。">画の使い分け (畫 / 劃)</button>
+        <button type="button" class="chip" data-sample="弁護士が花弁を観察し、弁当を食べながら弁論した。">弁の使い分け (辯 / 瓣 / 辨)</button>
+        <button type="button" class="chip" data-sample="大きなじしんが起きたが、彼はじしんを失わなかった。">地震 / 自信 (じしん)</button>
+        <button type="button" class="chip" data-sample="委員会へ連絡し、編集と総合計画の障害を報告した。">連絡・編集 (同音の漢字書きかえ)</button>
+        <button type="button" class="chip" data-sample="明日は早く起きて新しい本を読もうと思い、まず朝ごはんを食べよう。">推量「よう」</button>
+      </div>
+
+      <div class="controls-bar">
+        <div class="ctrl">
+          <label for="opt-sokuon">Small Kana (促音・拗音)</label>
+          <select id="opt-sokuon">
+            <option value="large" selected>Full-Size (つ・ツ)</option>
+            <option value="small">Modern Small (っ・ッ)</option>
+          </select>
+        </div>
+
+        <div class="ctrl">
+          <label for="opt-kakikae">Kanji Strictness (書きかえ)</label>
+          <select id="opt-kakikae">
+            <option value="standard" selected>Standard (聯絡・編輯)</option>
+            <option value="strict">Strict (刺戟・浸蝕)</option>
+            <option value="off">Basic Kyujitai Only</option>
+          </select>
+        </div>
+
+        <div class="ctrl">
+          <label for="opt-jion">Sino-Japanese Kana (字音仮名遣い)</label>
+          <select id="opt-jion">
+            <option value="on" selected>Historical (字音仮名遣い ON)</option>
+            <option value="off">Native Words Only</option>
+          </select>
+        </div>
+
+        <div class="ctrl">
+          <label for="opt-you">Volitional よう</label>
+          <select id="opt-you">
+            <option value="conservative" selected>Modern (食べよう)</option>
+            <option value="yau">Classical (食べやう)</option>
+          </select>
+        </div>
+
+        <label class="ctrl-check" for="opt-mazegaki">
+          <input type="checkbox" id="opt-mazegaki" checked />
+          <span>Mazegaki Restore (交ぜ書き補正: 改ざん→改竄)</span>
+        </label>
+
+        <label class="ctrl-check" for="opt-ivs">
+          <input type="checkbox" id="opt-ivs" />
+          <span>Kangxi IVS (康熙字典体)</span>
+        </label>
+      </div>
+
+      <div class="io-grid">
+        <div class="io-pane">
+          <div class="io-head">
+            <div class="io-label">Modern Japanese <span class="jp">現代仮名遣い・新字体</span></div>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="btn sm" id="btn-clear">Clear</button>
+              <button type="button" class="btn sm primary" id="btn-convert">Convert</button>
+            </div>
+          </div>
+          <textarea id="pg-input" class="pg-input" placeholder="Paste or type modern Japanese text here...">庭にいる猫は餌がいるので、コンピューターでファッションをチェックした。</textarea>
+        </div>
+
+        <div class="io-pane">
+          <div class="io-head">
+            <div class="io-label">Historical Output <span class="jp">正字・正仮名</span></div>
+            <button type="button" class="btn sm" id="btn-copy">Copy</button>
+          </div>
+          <div id="pg-output" class="pg-output" aria-live="polite">Converting…</div>
+          <div class="pg-footer">
+            <div id="pg-meta" class="pg-meta">Ready</div>
+            <div class="pg-meta"><span class="diff-chg" style="padding:0 5px;">Gold</span> = changed from modern text</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">AI Word Decisions</h2>
+          <p class="card-desc">Ambiguous words where context was needed to choose the right historical kanji or kana.</p>
+        </div>
+        <span class="pill" id="decisions-count" style="color:var(--muted)">0 ambiguous words</span>
+      </div>
+      <div id="decisions-container">
+        <div class="empty-note">Waiting for conversion…</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 2: LEADERBOARD ==================== -->
+  <section id="tab-leaderboard" class="tab-pane" role="tabpanel">
+    <!-- Hero KPI Strip -->
+    <div class="kpi-strip" id="kpi-strip">
+      <div class="kpi-card highlight">
+        <div class="kpi-label">Unseen Books (青空文庫)</div>
+        <div class="kpi-value mint" id="kpi-books">—</div>
+        <div class="kpi-sub" id="kpi-books-sub">Loading…</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Hard Edge Cases</div>
+        <div class="kpi-value mint" id="kpi-hard">—</div>
+        <div class="kpi-sub" id="kpi-hard-sub">Loading…</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Kanji Accuracy (All)</div>
+        <div class="kpi-value gold" id="kpi-kanji">—</div>
+        <div class="kpi-sub" id="kpi-kanji-sub">Loading…</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Modern 2022 Web Text</div>
+        <div class="kpi-value mint" id="kpi-modern">—</div>
+        <div class="kpi-sub" id="kpi-modern-sub">Loading…</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Tricky Homographs</div>
+        <div class="kpi-value" id="kpi-homo">—</div>
+        <div class="kpi-sub" id="kpi-homo-sub">Loading…</div>
+      </div>
+    </div>
+
+    <!-- Section A: Head-to-Head vs Public Converters -->
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Head-to-Head vs. Public Converters (1,191 Sentences)</h2>
+          <p class="card-desc" id="h2h-subtitle">Fair sentence-level comparison across unseen classical books and hard edge cases.</p>
+        </div>
+        <div class="seg-bar" role="group" aria-label="Comparison mode">
+          <button type="button" class="seg-btn active" data-mode="full" onclick="setPublicMode('full')">Full (Kanji + Kana)</button>
+          <button type="button" class="seg-btn" data-mode="kana" onclick="setPublicMode('kana')">Kana Only</button>
+          <button type="button" class="seg-btn" data-mode="kanji" onclick="setPublicMode('kanji')">Kanji Only</button>
+        </div>
+      </div>
+
+      <div id="h2h-list" class="h2h-list">
+        <div class="empty-note">Loading public benchmark results…</div>
+      </div>
+      <div id="h2h-notes" class="footnote"></div>
+    </div>
+
+    <!-- Section B: Our Engine Milestones + Failure Inspector -->
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Our Engine Milestones &amp; Missed Sentence Inspector</h2>
+          <p class="card-desc">Click any row or “Inspect Misses” to see every sentence that did not match the expected historical text.</p>
+        </div>
+        <div class="seg-bar" role="group" aria-label="Dataset filter">
+          <button type="button" class="seg-btn active" data-ds="aozora_twins_test" onclick="setDatasetFilter('aozora_twins_test')">Unseen Books (1,016)</button>
+          <button type="button" class="seg-btn" data-ds="gold_v5_wild" onclick="setDatasetFilter('gold_v5_wild')">Wild Web &amp; SNS (100)</button>
+          <button type="button" class="seg-btn" data-ds="gold_v4_web" onclick="setDatasetFilter('gold_v4_web')">Modern Web (100)</button>
+          <button type="button" class="seg-btn" data-ds="gold_v3_ultimate" onclick="setDatasetFilter('gold_v3_ultimate')">Hard Edge Cases (50)</button>
+          <button type="button" class="seg-btn" data-ds="gold_v2_hard" onclick="setDatasetFilter('gold_v2_hard')">Tricky Homographs (36)</button>
+          <button type="button" class="seg-btn" data-ds="gold_v1" onclick="setDatasetFilter('gold_v1')">Core Tests (89)</button>
+          <button type="button" class="seg-btn" data-ds="all" onclick="setDatasetFilter('all')">All Datasets</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Stage</th>
+              <th class="num">Exact Match</th>
+              <th class="num">Char Accuracy</th>
+              <th class="num">Misses</th>
+              <th class="num">Inspector</th>
+            </tr>
+          </thead>
+          <tbody id="milestones-tbody">
+            <tr><td colspan="5" style="text-align:center;color:var(--muted);padding:18px;">Loading benchmark history…</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Inline Missed Sentences Drawer -->
+      <div id="miss-drawer" class="drawer" aria-live="polite">
+        <div class="drawer-head">
+          <div>
+            <div class="drawer-title" id="drawer-title">—</div>
+            <div class="drawer-sub" id="drawer-sub">—</div>
+          </div>
+          <button type="button" class="btn sm" onclick="closeDrawer()">Close ✕</button>
+        </div>
+        <div id="drawer-body"></div>
+      </div>
+    </div>
+
+    <!-- Section C: Category Breakdown (Hard Edge Cases) -->
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Category Breakdown — Hard Edge Cases</h2>
+          <p class="card-desc" id="cat-subtitle">Accuracy by linguistic trap type on our 50-sentence hard test suite.</p>
+        </div>
+        <select id="cat-stage-select" aria-label="Select engine stage" style="background:var(--surface-2);color:var(--text);border:1px solid var(--border-strong);border-radius:8px;padding:6px 10px;font-size:0.8rem;"></select>
+      </div>
+      <div id="cat-list" class="cat-list">
+        <div class="empty-note">Loading category breakdown…</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 3: SYSTEM & TRAINING ==================== -->
+  <section id="tab-system" class="tab-pane" role="tabpanel">
+    <div class="grid-2">
+      <!-- Live Server Card -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Live Conversion Server</h2>
+            <p class="card-desc">Local CPU inference health and memory footprint.</p>
+          </div>
+          <span class="badge-soft mint" id="sys-ok-badge">Online</span>
+        </div>
+
+        <div class="stat-rows">
+          <div class="stat-row">
+            <span class="stat-k">Active Engine</span>
+            <span class="stat-v" id="sys-engine">—</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-k">Specialist Models (310M)</span>
+            <span class="stat-v" id="sys-specialists">—</span>
+          </div>
+          <div class="stat-row" style="display:block;">
+            <div class="gpu-meter-top">
+              <span class="stat-k">Server RAM Footprint</span>
+              <span class="stat-v" id="sys-ram">—</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill mint" id="sys-ram-bar" style="width:0%"></div>
+            </div>
+          </div>
+          <div class="stat-row">
+            <span class="stat-k">Inference Device</span>
+            <span class="stat-v" id="sys-device">Local CPU (0 GB GPU VRAM)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- GPU Telemetry Card -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">GPU Telemetry</h2>
+            <p class="card-desc" id="gpu-name">Checking GPU hardware…</p>
+          </div>
+          <span class="pill" id="gpu-temp-pill" style="color:var(--muted)">—</span>
+        </div>
+
+        <div id="gpu-body" class="stat-rows">
+          <div class="empty-note">Waiting for telemetry…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Training Progress Card -->
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Model Training Progress</h2>
+          <p class="card-desc" id="train-desc">Monitors active training runs and loss history.</p>
+        </div>
+        <span class="pill idle" id="train-card-badge">Idle</span>
+      </div>
+
+      <div id="train-idle-notice" class="train-idle-box">
+        <div>
+          <div class="train-idle-title">No active training run — GPU idle</div>
+          <div class="train-idle-sub" id="train-last-msg">Ready for local conversion or future fine-tuning.</div>
+        </div>
+      </div>
+
+      <div id="train-active-section" style="display:none;">
+        <div class="train-kpis" id="train-kpis"></div>
+        <svg id="loss-chart" class="loss-chart" viewBox="0 0 760 220" preserveAspectRatio="none" aria-label="Training loss curve"></svg>
+        <div class="chart-legend">
+          <span><span class="legend-dot" style="background:var(--blue)"></span>Training Loss</span>
+          <span><span class="legend-dot" style="background:var(--mint)"></span>Validation Loss</span>
+        </div>
+      </div>
+
+      <details id="train-history-details" class="train-details" style="display:none;">
+        <summary id="train-history-summary">Show last run's training loss curve</summary>
+        <div class="train-kpis" id="train-hist-kpis"></div>
+        <svg id="loss-chart-hist" class="loss-chart" viewBox="0 0 760 220" preserveAspectRatio="none" aria-label="Last run training loss curve"></svg>
+        <div class="chart-legend">
+          <span><span class="legend-dot" style="background:var(--blue)"></span>Training Loss</span>
+          <span><span class="legend-dot" style="background:var(--mint)"></span>Validation Loss</span>
+        </div>
+      </details>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const DATASET_LABELS = {
+    aozora_twins_test: "Unseen Books (青空文庫)",
+    gold_v5_wild: "Wild Web & SNS (100)",
+    gold_v4_web: "Modern Web & News",
+    gold_v3_ultimate: "Hard Edge Cases",
+    gold_v2_hard: "Tricky Homographs",
+    gold_v1: "Core Tests"
+  };
+
+  const CATEGORY_LABELS = {
+    "1toN_kanji": "1-to-N Kanji Splits (画→畫/劃)",
+    "jion_homograph": "Sino-Japanese Homophones",
+    "kana_homograph": "Kana Homographs (いる/ゐる)",
+    "modern_2026": "Modern 2026 Sentences",
+    "negative_trap": "False-Positive Traps",
+    "shimo2_trap": "Verb Conjugation Traps",
+    "kami_trap": "Upper-Grade Verb Traps",
+    "yotsugana": "Yotsugana (じ/ぢ・ず/づ)",
+    "double_homo": "Double Homographs",
+    "rare_1toN": "Rare 1-to-N Kanji",
+    "kakikae_hard": "Hard Kanji Substitutions",
+    "subtle_kana": "Subtle Historical Kana",
+    "kanji_1to1": "1-to-1 Kyujitai",
+    "kanji_1toN": "1-to-N Kanji Splits",
+    "kakikae": "Kanji Substitutions",
+    "kana_hagyou": "Ha-Row Kana (は/ひ/ふ/へ/ほ)",
+    "kana_wagyou": "Wa-Row Kana (ゐ/ゑ/を)",
+    "kana_yotsugana": "Yotsugana (じ/ぢ・ず/づ)"
+  };
+
+  const ENGINE_LABELS = {
+    hybrid_cascade: "CPU Hybrid v7",
+    hybrid_cascade_v5: "CPU Hybrid v7",
+    gpu_turbo: "GPU Turbo v7 (BF16)",
+    gpu_130m: "GPU Turbo (130M BF16)",
+    gpu_ensemble_310m: "GPU Turbo (310M Ensemble)",
+    onnx_int8: "CPU ONNX INT8",
+    onnx_130m: "CPU Hybrid v7 (Fast)",
+    ensemble_310m: "CPU Hybrid v7 (310M)",
+    prior_v0: "Rules Only (Fallback)",
+    fast_130m: "Fast Stage (130M CPU)",
+    specialist_310m: "Specialist Stage (310M CPU)",
+    cascade_agree: "CPU Hybrid v7 (Fast)",
+    cascade_escalated: "CPU Hybrid v7 (Escalated)"
+  };
+
+  const state = {
+    activeTab: "playground",
+    publicMode: "full",
+    datasetFilter: "aozora_twins_test",
+    selectedRowKey: null,
+    selectedCatModel: null,
+    lastOutputPlain: "",
+    latestData: null,
+    convertTimer: null,
+    convertSeq: 0
+  };
+
+  function esc(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function fmtInt(n) {
+    if (n == null || isNaN(n)) return "—";
+    return Number(n).toLocaleString("en-US");
+  }
+
+  function friendlyEngine(raw) {
+    if (!raw) return "CPU Hybrid v7";
+    const key = String(raw).toLowerCase();
+    if (ENGINE_LABELS[key]) return ENGINE_LABELS[key];
+    if (key.includes("hybrid") || key.includes("cascade")) return "CPU Hybrid v7";
+    if (key.includes("onnx")) return "CPU ONNX INT8";
+    if (key.includes("prior")) return "Rules Only";
+    return raw;
+  }
+
+  function friendlyDataset(ds) {
+    return DATASET_LABELS[ds] || ds || "Unknown";
+  }
+
+  function friendlyCategory(cat) {
+    return CATEGORY_LABELS[cat] || cat || "General";
+  }
+
+  /* LCS character diff for accurate highlighting even when string lengths differ */
+  function highlightChangedChars(target, reference, clsName) {
+    const a = Array.from(reference || "");
+    const b = Array.from(target || "");
+    if (!b.length) return "";
+    if (!a.length) return `<span class="${clsName}">${esc(target)}</span>`;
+
+    // Guard against huge inputs where O(N*M) would be slow
+    if (a.length * b.length > 160000) {
+      let out = "";
+      for (let i = 0; i < b.length; i++) {
+        out += b[i] === a[i] ? esc(b[i]) : `<span class="${clsName}">${esc(b[i])}</span>`;
+      }
+      return out;
+    }
+
+    const m = a.length;
+    const n = b.length;
+    const dp = new Uint16Array((m + 1) * (n + 1));
+    const stride = n + 1;
+
+    for (let i = m - 1; i >= 0; i--) {
+      const row = i * stride;
+      const nextRow = (i + 1) * stride;
+      for (let j = n - 1; j >= 0; j--) {
+        if (a[i] === b[j]) {
+          dp[row + j] = dp[nextRow + j + 1] + 1;
+        } else {
+          const down = dp[nextRow + j];
+          const right = dp[row + j + 1];
+          dp[row + j] = down >= right ? down : right;
+        }
+      }
+    }
+
+    let i = 0;
+    let j = 0;
+    let html = "";
+    let buf = "";
+    let inDiff = false;
+
+    function flush() {
+      if (!buf) return;
+      html += inDiff ? `<span class="${clsName}">${esc(buf)}</span>` : esc(buf);
+      buf = "";
+    }
+
+    while (i < m && j < n) {
+      if (a[i] === b[j]) {
+        if (inDiff) { flush(); inDiff = false; }
+        buf += b[j];
+        i++;
+        j++;
+      } else if (dp[(i + 1) * stride + j] >= dp[i * stride + (j + 1)]) {
+        i++;
+      } else {
+        if (!inDiff) { flush(); inDiff = true; }
+        buf += b[j];
+        j++;
+      }
+    }
+    while (j < n) {
+      if (!inDiff) { flush(); inDiff = true; }
+      buf += b[j];
+      j++;
+    }
+    flush();
+    return html;
+  }
+
+  /* ==================== TAB NAVIGATION ==================== */
+  window.switchTab = function (tabId) {
+    state.activeTab = tabId;
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      const active = btn.getAttribute("data-tab") === tabId;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    document.querySelectorAll(".tab-pane").forEach(pane => {
+      pane.classList.toggle("active", pane.id === "tab-" + tabId);
+    });
+  };
+
+  /* ==================== PLAYGROUND ==================== */
+  async function runConvert() {
+    const text = document.getElementById("pg-input").value;
+    const outEl = document.getElementById("pg-output");
+    const metaEl = document.getElementById("pg-meta");
+    const decEl = document.getElementById("decisions-container");
+    const decCountEl = document.getElementById("decisions-count");
+
+    if (!text.trim()) {
+      state.lastOutputPlain = "";
+      outEl.innerHTML = '<span style="color:var(--muted);font-family:var(--font-ui);font-size:0.92rem;">Type or paste Japanese text on the left to see the conversion.</span>';
+      metaEl.textContent = "Ready";
+      decCountEl.textContent = "0 ambiguous words";
+      decEl.innerHTML = '<div class="empty-note">Enter text above to inspect context-sensitive word decisions.</div>';
+      return;
+    }
+
+    const seq = ++state.convertSeq;
+    const payload = {
+      text: text,
+      kakikae: document.getElementById("opt-kakikae").value,
+      mazegaki: document.getElementById("opt-mazegaki").checked ? "on" : "off",
+      jion: document.getElementById("opt-jion").value,
+      you: document.getElementById("opt-you").value,
+      sokuon: document.getElementById("opt-sokuon").value,
+      kouki_ivs: document.getElementById("opt-ivs").checked
+    };
+
+    try {
+      const resp = await fetch("/api/convert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (!resp.ok) throw new Error("Server returned HTTP " + resp.status);
+      const res = await resp.json();
+      if (seq !== state.convertSeq) return;
+
+      const output = res.output || "";
+      state.lastOutputPlain = output;
+      outEl.innerHTML = highlightChangedChars(output, text, "diff-chg");
+
+      const latency = res.latency_ms != null ? `${Number(res.latency_ms).toFixed(1)} ms` : "—";
+      const eng = friendlyEngine(res.engine);
+      const decisions = Array.isArray(res.decisions) ? res.decisions : [];
+      const nAmb = res.n_ambiguous != null ? res.n_ambiguous : decisions.length;
+      metaEl.innerHTML = `<strong>${esc(latency)}</strong> · ${esc(eng)} · ${nAmb} ambiguous ${nAmb === 1 ? "word" : "words"} resolved`;
+
+      renderDecisions(decisions);
+    } catch (err) {
+      if (seq !== state.convertSeq) return;
+      outEl.innerHTML = `<span style="color:var(--coral);font-family:var(--font-ui);font-size:0.9rem;">Conversion error: ${esc(err.message)}</span>`;
+      metaEl.textContent = "Error";
+    }
+  }
+
+  function renderDecisions(decisions) {
+    const decEl = document.getElementById("decisions-container");
+    const decCountEl = document.getElementById("decisions-count");
+    decCountEl.textContent = `${decisions.length} ambiguous ${decisions.length === 1 ? "word" : "words"}`;
+
+    if (!decisions.length) {
+      decEl.innerHTML = '<div class="empty-note">No ambiguous words in this sentence — converted directly using deterministic historical rules.</div>';
+      return;
+    }
+
+    decEl.innerHTML = '<div class="decisions-grid">' + decisions.map(d => {
+      const pct = d.p_max != null ? (d.p_max * 100).toFixed(1) + "%" : "—";
+      const cands = Array.isArray(d.candidates) ? d.candidates.slice(0, 4) : [];
+      const candRows = cands.map((c, idx) => {
+        const p = Math.max(0, Math.min(100, (c.prob || 0) * 100));
+        const isTop = idx === 0 || c.form === d.chosen;
+        const glossHtml = c.gloss ? `<div class="cand-gloss">${esc(c.gloss)}</div>` : "";
+        return `
+          <div class="cand-row">
+            <div>
+              <div class="cand-form">${esc(c.form)}</div>
+              ${glossHtml}
+            </div>
+            <div class="cand-bar-track"><div class="cand-bar-fill ${isTop ? "top" : ""}" style="width:${p.toFixed(1)}%"></div></div>
+            <div class="cand-pct">${p.toFixed(0)}%</div>
+          </div>`;
+      }).join("");
+
+      return `
+        <div class="decision-card">
+          <div class="decision-top">
+            <div class="decision-arrow"><span class="src">${esc(d.source)}</span> → ${esc(d.chosen)}</div>
+            <span class="conf-pill">${esc(pct)}</span>
+          </div>
+          ${candRows}
+        </div>`;
+    }).join("") + "</div>";
+  }
+
+  function scheduleConvert() {
+    clearTimeout(state.convertTimer);
+    state.convertTimer = setTimeout(runConvert, 200);
+  }
+
+  function copyOutput() {
+    const text = state.lastOutputPlain || document.getElementById("pg-output").textContent || "";
+    const btn = document.getElementById("btn-copy");
+
+    function markCopied() {
+      btn.textContent = "✓ Copied!";
+      btn.classList.add("copied");
+      setTimeout(() => {
+        btn.textContent = "Copy";
+        btn.classList.remove("copied");
+      }, 1700);
+    }
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(markCopied).catch(() => fallbackCopy(text, markCopied));
+    } else {
+      fallbackCopy(text, markCopied);
+    }
+  }
+
+  function fallbackCopy(text, onDone) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try {
+      document.execCommand("copy");
+      onDone();
+    } catch (_) {}
+    document.body.removeChild(ta);
+  }
+
+  /* ==================== LEADERBOARD ==================== */
+  function pickOurRow(benches, dataset) {
+    const rows = benches.filter(b => b.dataset === dataset);
+    if (!rows.length) return null;
+    const finalRow = rows.find(b => /final|hybrid/i.test(b.model || ""));
+    if (finalRow) return finalRow;
+    return rows.reduce((best, cur) => (cur.exact_acc >= best.exact_acc ? cur : best), rows[0]);
+  }
+
+  function exactCount(b) {
+    if (!b || !b.n) return 0;
+    if (typeof b.n_failures === "number") return Math.max(0, b.n - b.n_failures);
+    return Math.round(b.n * (b.exact_acc || 0));
+  }
+
+  function renderKpis(benches, pub) {
+    const books = pickOurRow(benches, "aozora_twins_test");
+    if (books) {
+      document.getElementById("kpi-books").textContent = (books.exact_acc * 100).toFixed(2) + "%";
+      document.getElementById("kpi-books-sub").textContent = `${fmtInt(exactCount(books))} / ${fmtInt(books.n)} exact sentences`;
+    }
+
+    const hard = pickOurRow(benches, "gold_v3_ultimate");
+    if (hard) {
+      document.getElementById("kpi-hard").textContent = (hard.exact_acc * 100).toFixed(1) + "%";
+      document.getElementById("kpi-hard-sub").textContent = `${fmtInt(exactCount(hard))} / ${fmtInt(hard.n)} exact sentences`;
+    }
+
+    const kanjiOurs = pub && pub.modes && pub.modes.kanji && Array.isArray(pub.modes.kanji.rows)
+      ? pub.modes.kanji.rows.find(r => r.ours)
+      : null;
+    if (kanjiOurs) {
+      document.getElementById("kpi-kanji").textContent = Number(kanjiOurs.all_pct).toFixed(1) + "%";
+      document.getElementById("kpi-kanji-sub").textContent = `${fmtInt(kanjiOurs.all_exact)} / ${fmtInt(pub.total_sentences || 1191)} zero mistakes`;
+    }
+
+    const mod = pub && pub.modern_web_accuracy;
+    if (mod) {
+      document.getElementById("kpi-modern").textContent = Number(mod.ours_v5_pct).toFixed(1) + "%";
+      document.getElementById("kpi-modern-sub").textContent = `Up from ${Number(mod.previous_v3_v4_pct).toFixed(1)}% · 2022 web/books`;
+    }
+
+    const homo = pickOurRow(benches, "gold_v2_hard");
+    if (homo) {
+      document.getElementById("kpi-homo").textContent = (homo.exact_acc * 100).toFixed(1) + "%";
+      document.getElementById("kpi-homo-sub").textContent = `${fmtInt(exactCount(homo))} / ${fmtInt(homo.n)} exact sentences`;
+    }
+  }
+
+  window.setPublicMode = function (mode) {
+    state.publicMode = mode;
+    document.querySelectorAll('[data-mode]').forEach(btn => {
+      btn.classList.toggle("active", btn.getAttribute("data-mode") === mode);
+    });
+    if (state.latestData) {
+      renderPublicBenchmarks(state.latestData.public_benchmarks);
+    }
+  };
+
+  function renderPublicBenchmarks(pub) {
+    const listEl = document.getElementById("h2h-list");
+    const notesEl = document.getElementById("h2h-notes");
+    const subEl = document.getElementById("h2h-subtitle");
+
+    if (!pub || !pub.modes || !pub.modes[state.publicMode]) {
+      listEl.innerHTML = '<div class="empty-note">Public benchmark comparison data not found.</div>';
+      notesEl.textContent = "";
+      return;
+    }
+
+    const total = pub.total_sentences || 1191;
+    const modeObj = pub.modes[state.publicMode];
+    subEl.textContent = `${modeObj.label} — exact sentence match across all ${fmtInt(total)} test sentences.`;
+
+    listEl.innerHTML = (modeObj.rows || []).map(row => {
+      const pct = Number(row.all_pct || 0);
+      const isOurs = !!row.ours;
+      const rec = row.record || "—";
+      const recClass = rec === "Baseline" ? "base" : (rec === "—" ? "muted" : "");
+
+      return `
+        <div class="h2h-row ${isOurs ? "ours" : ""}">
+          <div class="h2h-top">
+            <div class="h2h-name-wrap">
+              <span class="h2h-name">${esc(row.name)}</span>
+              ${isOurs ? '<span class="tag-ours">Ours</span>' : ""}
+            </div>
+            <span class="tag-record ${recClass}">${esc(rec)}</span>
+          </div>
+
+          <div class="h2h-bar-row">
+            <div class="bar-track">
+              <div class="bar-fill ${isOurs ? "ours" : ""}" style="width:${Math.max(1.5, Math.min(100, pct)).toFixed(2)}%"></div>
+            </div>
+            <div class="h2h-score" style="color:${isOurs ? "var(--mint)" : "var(--text)"}">
+              ${pct.toFixed(2)}% <span>(${fmtInt(row.all_exact)} / ${fmtInt(total)})</span>
+            </div>
+          </div>
+
+          <div class="h2h-bottom">
+            <div class="h2h-note">${esc(row.note || "")}</div>
+            <div class="h2h-metrics">
+              <span>Unseen Books: <b>${Number(row.aozora_pct).toFixed(2)}%</b></span>
+              <span>Hard Cases: <b>${Number(row.v3_pct).toFixed(1)}%</b></span>
+              <span>Char Match: <b>${Number(row.char_pct).toFixed(2)}%</b></span>
+            </div>
+          </div>
+        </div>`;
+    }).join("");
+
+    notesEl.textContent = pub.notes ? `Note: ${pub.notes}` : "";
+  }
+
+  window.setDatasetFilter = function (ds) {
+    state.datasetFilter = ds;
+    document.querySelectorAll('[data-ds]').forEach(btn => {
+      btn.classList.toggle("active", btn.getAttribute("data-ds") === ds);
+    });
+    if (state.latestData) {
+      renderMilestones(state.latestData.benchmarks || []);
+    }
+  };
+
+  function rowKey(b) {
+    return `${b.dataset || ""}::${b.model || ""}`;
+  }
+
+  window.inspectRow = function (encodedKey) {
+    const key = decodeURIComponent(encodedKey);
+    if (state.selectedRowKey === key) {
+      state.selectedRowKey = null;
+    } else {
+      state.selectedRowKey = key;
+    }
+    if (state.latestData) {
+      renderMilestones(state.latestData.benchmarks || []);
+    }
+  };
+
+  window.closeDrawer = function () {
+    state.selectedRowKey = null;
+    document.getElementById("miss-drawer").classList.remove("open");
+    document.querySelectorAll("#milestones-tbody tr.selected").forEach(tr => tr.classList.remove("selected"));
+  };
+
+  function renderMilestones(benches) {
+    const tbody = document.getElementById("milestones-tbody");
+    const filtered = state.datasetFilter === "all"
+      ? benches
+      : benches.filter(b => b.dataset === state.datasetFilter);
+
+    if (!filtered.length) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:18px;">No benchmark runs recorded for this dataset yet.</td></tr>';
+      document.getElementById("miss-drawer").classList.remove("open");
+      return;
+    }
+
+    // Best exact_acc within current filtered list (only highlight when viewing a single dataset)
+    let bestAcc = -1;
+    if (state.datasetFilter !== "all") {
+      filtered.forEach(b => {
+        if ((b.exact_acc || 0) > bestAcc) bestAcc = b.exact_acc || 0;
+      });
+    }
+
+    tbody.innerHTML = filtered.map(b => {
+      const key = rowKey(b);
+      const encKey = encodeURIComponent(key);
+      const exactPct = (b.exact_acc || 0) * 100;
+      const charPct = (b.char_acc || 0) * 100;
+      const nExact = exactCount(b);
+      const nMiss = typeof b.n_failures === "number" ? b.n_failures : (b.n - nExact);
+      const isSelected = state.selectedRowKey === key;
+      const isBest = state.datasetFilter !== "all" && (b.exact_acc || 0) === bestAcc;
+      const barCol = exactPct >= 98 ? "var(--mint)" : exactPct >= 88 ? "var(--blue)" : "var(--gold)";
+      const dsTag = state.datasetFilter === "all" ? `<span class="ds-pill">${esc(friendlyDataset(b.dataset))}</span>` : "";
+
+      return `
+        <tr class="clickable ${isBest ? "best-row" : ""} ${isSelected ? "selected" : ""}" onclick="inspectRow('${encKey}')">
+          <td>
+            <span class="stage-name">${esc(b.model)}</span>${dsTag}
+          </td>
+          <td class="num">
+            <div class="exact-cell">
+              <span class="mini-bar"><div style="width:${exactPct.toFixed(1)}%;background:${barCol}"></div></span>
+              <strong style="color:${isBest ? "var(--mint)" : "var(--text)"}">${exactPct.toFixed(2)}%</strong>
+              <span style="color:var(--muted);font-size:0.76rem;">(${fmtInt(nExact)}/${fmtInt(b.n)})</span>
+            </div>
+          </td>
+          <td class="num">${charPct.toFixed(2)}%</td>
+          <td class="num"><span class="${nMiss === 0 ? "miss-zero" : "miss-some"}">${fmtInt(nMiss)}</span></td>
+          <td class="num">
+            <button type="button" class="btn sm ${isSelected ? "primary" : ""}" onclick="event.stopPropagation(); inspectRow('${encKey}')">
+              ${isSelected ? "Hide" : (nMiss === 0 ? "✓ 0 Misses" : "Inspect Misses")}
+            </button>
+          </td>
+        </tr>`;
+    }).join("");
+
+    // Render drawer if a visible row is selected
+    const selectedObj = filtered.find(b => rowKey(b) === state.selectedRowKey);
+    renderDrawer(selectedObj || null);
+  }
+
+  function renderDrawer(bench) {
+    const drawer = document.getElementById("miss-drawer");
+    if (!bench) {
+      drawer.classList.remove("open");
+      return;
+    }
+
+    drawer.classList.add("open");
+    const fails = Array.isArray(bench.failures) ? bench.failures : [];
+    const nMiss = typeof bench.n_failures === "number" ? bench.n_failures : fails.length;
+
+    document.getElementById("drawer-title").textContent = `${bench.model} — ${friendlyDataset(bench.dataset)}`;
+    document.getElementById("drawer-sub").textContent = nMiss === 0
+      ? `All ${fmtInt(bench.n)} sentences matched the expected historical orthography exactly.`
+      : `Showing ${fmtInt(fails.length)} missed ${fails.length === 1 ? "sentence" : "sentences"} out of ${fmtInt(bench.n)} (red highlights mark differing characters).`;
+
+    const body = document.getElementById("drawer-body");
+    if (nMiss === 0 || !fails.length) {
+      body.innerHTML = '<div class="perfect-banner">✓ Perfect score — zero misses!</div>';
+      return;
+    }
+
+    body.innerHTML = '<div class="fail-list">' + fails.map(f => {
+      const diffHtml = highlightChangedChars(f.pred || "", f.gold || "", "diff-bad");
+      return `
+        <div class="fail-item">
+          <div class="fail-meta">
+            <span class="fail-cat">${esc(friendlyCategory(f.category))}</span>
+            <span class="fail-id">${esc(f.id || "")}</span>
+          </div>
+          <div class="fail-line">
+            <span class="fail-lbl">Input</span>
+            <span class="fail-txt">${esc(f.modern || "")}</span>
+          </div>
+          <div class="fail-line">
+            <span class="fail-lbl">Expected</span>
+            <span class="fail-txt expected">${esc(f.gold || "")}</span>
+          </div>
+          <div class="fail-line">
+            <span class="fail-lbl">Our Output</span>
+            <span class="fail-txt">${diffHtml}</span>
+          </div>
+        </div>`;
+    }).join("") + "</div>";
+  }
+
+  function renderCategories(benches) {
+    const sel = document.getElementById("cat-stage-select");
+    const listEl = document.getElementById("cat-list");
+    const subEl = document.getElementById("cat-subtitle");
+
+    const v3Rows = benches.filter(b => b.dataset === "gold_v3_ultimate" && b.categories && Object.keys(b.categories).length);
+    if (!v3Rows.length) {
+      sel.style.display = "none";
+      listEl.innerHTML = '<div class="empty-note">No category breakdown available yet.</div>';
+      return;
+    }
+
+    sel.style.display = "";
+    const defaultRow = pickOurRow(v3Rows, "gold_v3_ultimate") || v3Rows[v3Rows.length - 1];
+    if (!state.selectedCatModel || !v3Rows.some(r => r.model === state.selectedCatModel)) {
+      state.selectedCatModel = defaultRow.model;
+    }
+
+    // Rebuild dropdown options only when list changed
+    const optSig = v3Rows.map(r => r.model).join("|");
+    if (sel.getAttribute("data-sig") !== optSig) {
+      sel.setAttribute("data-sig", optSig);
+      sel.innerHTML = v3Rows.map(r => `<option value="${esc(r.model)}">${esc(r.model)}</option>`).join("");
+    }
+    sel.value = state.selectedCatModel;
+
+    const chosen = v3Rows.find(r => r.model === state.selectedCatModel) || defaultRow;
+    subEl.textContent = `${chosen.model} — ${(chosen.exact_acc * 100).toFixed(1)}% overall across ${chosen.n} hard edge cases.`;
+
+    const entries = Object.entries(chosen.categories).sort((a, b) => {
+      if (b[1].exact_acc !== a[1].exact_acc) return b[1].exact_acc - a[1].exact_acc;
+      return b[1].n - a[1].n;
+    });
+
+    listEl.innerHTML = entries.map(([catKey, info]) => {
+      const pct = (info.exact_acc || 0) * 100;
+      const nExact = Math.round((info.n || 0) * (info.exact_acc || 0));
+      const color = pct >= 95 ? "var(--mint)" : pct >= 80 ? "var(--blue)" : pct >= 60 ? "var(--gold)" : "var(--coral)";
+      return `
+        <div class="cat-row">
+          <div class="cat-name">${esc(friendlyCategory(catKey))} <span>(${nExact}/${info.n})</span></div>
+          <div class="bar-track" style="height:8px;">
+            <div class="bar-fill" style="width:${pct.toFixed(1)}%;background:${color}"></div>
+          </div>
+          <div class="cat-pct" style="color:${color}">${pct.toFixed(0)}%</div>
+        </div>`;
+    }).join("");
+  }
+
+  /* ==================== SYSTEM & TRAINING ==================== */
+  function renderHeaderAndSystem(data) {
+    const health = data.health || {};
+    const status = data.status || {};
+    const gpu = data.gpu || {};
+    const metrics = Array.isArray(data.metrics) ? data.metrics : [];
+
+    // Header Engine Pill & GPU Turbo Toggle
+    const engLabel = friendlyEngine(health.engine);
+    const ramStr = health.rss_mb != null ? ` · ${Math.round(health.rss_mb)} MB RAM` : "";
+    document.getElementById("pill-engine").textContent = `${engLabel}${ramStr}`;
+
+    const gpuBtn = document.getElementById("btn-gpu-turbo");
+    if (gpuBtn) {
+      if (health.gpu_available) {
+        gpuBtn.style.display = "inline-flex";
+        const on = !!health.gpu_mode;
+        const vramTxt = on && health.gpu_loaded ? ` (${Math.round(health.gpu_vram_mb || 0)} MB)` : "";
+        gpuBtn.textContent = on ? `⚡ GPU Turbo: ON${vramTxt}` : "⚡ GPU Turbo: OFF";
+        gpuBtn.style.borderColor = on ? "var(--gold)" : "var(--border-strong)";
+        gpuBtn.style.color = on ? "var(--gold)" : "var(--muted)";
+        gpuBtn.dataset.enabled = on ? "1" : "0";
+      } else {
+        gpuBtn.style.display = "none";
+      }
+    }
+    const sysDev = document.getElementById("sys-device");
+    if (sysDev) {
+      if (health.gpu_mode) {
+        const vmb = health.gpu_loaded ? `${Math.round(health.gpu_vram_mb || 0)} MB VRAM` : "Idle · 0 MB VRAM";
+        sysDev.textContent = `NVIDIA GPU Turbo BF16 (${vmb})`;
+      } else {
+        sysDev.textContent = "Local CPU (0 GB GPU VRAM)";
+      }
+    }
+
+    // Header Training Pill
+    const isTraining = !!status.active;
+    const trainPill = document.getElementById("pill-training");
+    const trainDot = document.getElementById("train-dot");
+    const trainText = document.getElementById("train-pill-text");
+    trainPill.className = "pill " + (isTraining ? "training-active" : "idle");
+    trainDot.className = "dot" + (isTraining ? " live" : "");
+    trainText.textContent = isTraining ? (status.phase ? `Training · ${status.phase}` : "Training") : "Idle";
+
+    // System Card
+    const okBadge = document.getElementById("sys-ok-badge");
+    okBadge.textContent = health.ok === false ? "Degraded" : "Online & Ready";
+    okBadge.className = "badge-soft " + (health.ok === false ? "gold" : "mint");
+
+    document.getElementById("sys-engine").textContent = engLabel;
+
+    const specLoaded = !!health.specialists_loaded;
+    document.getElementById("sys-specialists").innerHTML = specLoaded
+      ? '<span class="badge-soft blue">Loaded (310M)</span>'
+      : '<span class="badge-soft mint">Unloaded · Low-RAM Idle</span>';
+
+    if (health.rss_mb != null) {
+      const rss = Number(health.rss_mb);
+      document.getElementById("sys-ram").textContent = `${rss.toFixed(0)} MB`;
+      const ramPct = Math.min(100, Math.max(4, (rss / 2048) * 100));
+      document.getElementById("sys-ram-bar").style.width = ramPct.toFixed(1) + "%";
+    } else {
+      document.getElementById("sys-ram").textContent = "—";
+    }
+
+    // GPU Card
+    const gpuBody = document.getElementById("gpu-body");
+    const gpuName = document.getElementById("gpu-name");
+    const gpuTemp = document.getElementById("gpu-temp-pill");
+
+    if (gpu && !gpu.error && gpu.name) {
+      gpuName.textContent = gpu.name;
+      gpuTemp.textContent = gpu.temp_c != null ? `${Math.round(gpu.temp_c)}°C` : "—";
+      const vramUsed = Number(gpu.vram_used_mb || 0);
+      const vramTotal = Number(gpu.vram_total_mb || 1);
+      const vramPct = Math.min(100, (vramUsed / vramTotal) * 100);
+      const utilPct = Math.min(100, Number(gpu.util_pct || 0));
+      const pwr = gpu.power_w != null ? `${Number(gpu.power_w).toFixed(0)} W` : "—";
+      const pwrLim = gpu.power_limit_w != null ? ` / ${Number(gpu.power_limit_w).toFixed(0)} W` : "";
+
+      gpuBody.innerHTML = `
+        <div class="stat-row" style="display:block;">
+          <div class="gpu-meter-top">
+            <span class="stat-k">VRAM Used</span>
+            <span class="stat-v">${fmtInt(Math.round(vramUsed))} / ${fmtInt(Math.round(vramTotal))} MB (${vramPct.toFixed(1)}%)</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill ${vramPct > 85 ? "warn" : "mint"}" style="width:${vramPct.toFixed(1)}%"></div>
+          </div>
+        </div>
+        <div class="stat-row" style="display:block;">
+          <div class="gpu-meter-top">
+            <span class="stat-k">GPU Utilization</span>
+            <span class="stat-v">${utilPct.toFixed(0)}%</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${utilPct.toFixed(1)}%"></div>
+          </div>
+        </div>
+        <div class="stat-row">
+          <span class="stat-k">Power Draw</span>
+          <span class="stat-v">${esc(pwr + pwrLim)}</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-k">Temperature</span>
+          <span class="stat-v">${gpu.temp_c != null ? Math.round(gpu.temp_c) + "°C" : "—"}</span>
+        </div>`;
+    } else {
+      gpuName.textContent = "GPU telemetry unavailable";
+      gpuTemp.textContent = "CPU Mode";
+      gpuBody.innerHTML = '<div class="empty-note">No NVIDIA GPU detected or nvidia-smi unavailable. Conversion runs 100% on local CPU.</div>';
+    }
+
+    // Training Progress Card
+    const cardBadge = document.getElementById("train-card-badge");
+    const idleNotice = document.getElementById("train-idle-notice");
+    const activeSec = document.getElementById("train-active-section");
+    const histDetails = document.getElementById("train-history-details");
+
+    cardBadge.className = "pill " + (isTraining ? "training-active" : "idle");
+    cardBadge.textContent = isTraining ? "Active" : "Idle";
+
+    if (isTraining) {
+      idleNotice.style.display = "none";
+      histDetails.style.display = "none";
+      activeSec.style.display = "block";
+      document.getElementById("train-desc").textContent = status.message || "Live training telemetry";
+      renderTrainingKpis(document.getElementById("train-kpis"), metrics);
+      drawLossChart(document.getElementById("loss-chart"), metrics);
+    } else {
+      idleNotice.style.display = "flex";
+      activeSec.style.display = "none";
+      document.getElementById("train-desc").textContent = "Training is currently idle; GPU is free.";
+      document.getElementById("train-last-msg").textContent = status.message
+        ? `Last completed: ${status.message}`
+        : "No recent training runs logged.";
+
+      if (metrics.length > 0) {
+        histDetails.style.display = "block";
+        document.getElementById("train-history-summary").textContent =
+          `Show last run's training loss curve (${fmtInt(metrics.length)} logged checkpoints)`;
+        renderTrainingKpis(document.getElementById("train-hist-kpis"), metrics);
+        drawLossChart(document.getElementById("loss-chart-hist"), metrics);
+      } else {
+        histDetails.style.display = "none";
+      }
+    }
+  }
+
+  function renderTrainingKpis(container, metrics) {
+    if (!metrics.length) {
+      container.innerHTML = "";
+      return;
+    }
+    const trainPts = metrics.filter(m => m.loss != null || m.train_loss != null);
+    const evalPts = metrics.filter(m => m.eval_loss != null);
+    const last = metrics[metrics.length - 1];
+    const lastTrain = trainPts[trainPts.length - 1] || last;
+    const lastEval = evalPts[evalPts.length - 1] || null;
+
+    const step = last.step != null ? fmtInt(last.step) : "—";
+    const totalSteps = last.total_steps != null ? ` / ${fmtInt(last.total_steps)}` : "";
+    const epoch = last.epoch != null ? `Epoch ${Number(last.epoch).toFixed(2)}` : "—";
+    const trLoss = lastTrain.loss ?? lastTrain.train_loss;
+    const trLossStr = trLoss != null ? Number(trLoss).toFixed(4) : "—";
+    const evLossStr = lastEval && lastEval.eval_loss != null ? Number(lastEval.eval_loss).toFixed(4) : "—";
+    const spanAcc = lastEval && lastEval.eval_span_acc != null ? (lastEval.eval_span_acc * 100).toFixed(2) + "%" : "—";
+    const speed = lastTrain.docs_per_sec != null ? `${Number(lastTrain.docs_per_sec).toFixed(1)} docs/s` : "—";
+
+    container.innerHTML = `
+      <div class="train-kpi">
+        <div class="k">Step Progress</div>
+        <div class="v">${esc(step)}<span style="font-size:0.78rem;color:var(--muted)">${esc(totalSteps)}</span></div>
+        <div class="s">${esc(epoch)}</div>
+      </div>
+      <div class="train-kpi">
+        <div class="k">Training Loss</div>
+        <div class="v" style="color:var(--blue)">${esc(trLossStr)}</div>
+        <div class="s">Lower is better</div>
+      </div>
+      <div class="train-kpi">
+        <div class="k">Validation Loss</div>
+        <div class="v" style="color:var(--mint)">${esc(evLossStr)}</div>
+        <div class="s">Dev Span Acc: ${esc(spanAcc)}</div>
+      </div>
+      <div class="train-kpi">
+        <div class="k">Throughput</div>
+        <div class="v">${esc(speed)}</div>
+        <div class="s">${lastTrain.lr != null ? "LR " + Number(lastTrain.lr).toExponential(1) : "—"}</div>
+      </div>`;
+  }
+
+  function drawLossChart(svg, metrics) {
+    const W = 760, H = 220;
+    const padL = 52, padR = 18, padT = 16, padB = 30;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const trainPts = metrics
+      .filter(m => m.step != null && (m.loss != null || m.train_loss != null))
+      .map(m => ({ x: Number(m.step), y: Number(m.loss ?? m.train_loss) }));
+    const evalPts = metrics
+      .filter(m => m.step != null && m.eval_loss != null)
+      .map(m => ({ x: Number(m.step), y: Number(m.eval_loss) }));
+
+    const allPts = trainPts.concat(evalPts);
+    if (!allPts.length) {
+      svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#7f8ca4" font-size="13">No loss points recorded</text>`;
+      return;
+    }
+
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    allPts.forEach(p => {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    });
+    if (maxX === minX) maxX = minX + 1;
+    if (maxY === minY) { minY = Math.max(0, minY - 0.1); maxY = maxY + 0.1; }
+    const yPad = (maxY - minY) * 0.1;
+    minY = Math.max(0, minY - yPad);
+    maxY = maxY + yPad;
+
+    const sx = x => padL + ((x - minX) / (maxX - minX)) * plotW;
+    const sy = y => padT + (1 - (y - minY) / (maxY - minY)) * plotH;
+
+    let grid = "";
+    for (let i = 0; i <= 4; i++) {
+      const frac = i / 4;
+      const yVal = maxY - frac * (maxY - minY);
+      const yPos = padT + frac * plotH;
+      grid += `<line x1="${padL}" y1="${yPos.toFixed(1)}" x2="${W - padR}" y2="${yPos.toFixed(1)}" stroke="#1e2536" stroke-width="1" />`;
+      grid += `<text x="${padL - 8}" y="${(yPos + 4).toFixed(1)}" text-anchor="end" fill="#7f8ca4" font-size="11">${yVal.toFixed(3)}</text>`;
+    }
+
+    grid += `<text x="${padL}" y="${H - 8}" fill="#7f8ca4" font-size="11">Step ${fmtInt(minX)}</text>`;
+    grid += `<text x="${W - padR}" y="${H - 8}" text-anchor="end" fill="#7f8ca4" font-size="11">Step ${fmtInt(maxX)}</text>`;
+
+    function polyline(pts, color, width) {
+      if (pts.length < 2) return "";
+      const d = pts.map(p => `${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(" ");
+      return `<polyline fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round" points="${d}" />`;
+    }
+
+    const trainLine = polyline(trainPts, "#7aa8ff", 2);
+    const evalLine = polyline(evalPts, "#7cd992", 2.4);
+    const evalDots = evalPts.map(p =>
+      `<circle cx="${sx(p.x).toFixed(1)}" cy="${sy(p.y).toFixed(1)}" r="3.6" fill="#7cd992" stroke="#0b0e14" stroke-width="1.2" />`
+    ).join("");
+
+    svg.innerHTML = grid + trainLine + evalLine + evalDots;
+  }
+
+  /* ==================== POLLING & INIT ==================== */
+  async function refreshState() {
+    try {
+      const resp = await fetch("/api/state", { cache: "no-store" });
+      if (!resp.ok) return;
+      const data = await resp.json();
+
+      // Fallback to /api/health if older backend hasn't attached data.health
+      if (!data.health) {
+        try {
+          const hr = await fetch("/api/health", { cache: "no-store" });
+          if (hr.ok) data.health = await hr.json();
+        } catch (_) {}
+      }
+
+      state.latestData = data;
+      const benches = Array.isArray(data.benchmarks) ? data.benchmarks : [];
+      renderHeaderAndSystem(data);
+      renderKpis(benches, data.public_benchmarks);
+      renderPublicBenchmarks(data.public_benchmarks);
+      renderMilestones(benches);
+      renderCategories(benches);
+    } catch (err) {
+      console.error("Dashboard refresh error:", err);
+    }
+  }
+
+  function updateClock() {
+    const now = new Date();
+    document.getElementById("clock").textContent = now.toTimeString().slice(0, 8);
+  }
+
+  // Event listeners
+  document.querySelectorAll(".chip[data-sample]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.getElementById("pg-input").value = btn.getAttribute("data-sample") || "";
+      runConvert();
+    });
+  });
+
+  document.getElementById("pg-input").addEventListener("input", scheduleConvert);
+  ["opt-sokuon", "opt-kakikae", "opt-mazegaki", "opt-jion", "opt-you", "opt-ivs"].forEach(id => {
+    document.getElementById(id).addEventListener("change", runConvert);
+  });
+
+  document.getElementById("btn-convert").addEventListener("click", runConvert);
+  document.getElementById("btn-copy").addEventListener("click", copyOutput);
+  const gpuBtnEl = document.getElementById("btn-gpu-turbo");
+  if (gpuBtnEl) {
+    gpuBtnEl.addEventListener("click", async () => {
+      const next = gpuBtnEl.dataset.enabled !== "1";
+      gpuBtnEl.disabled = true;
+      gpuBtnEl.textContent = next ? "⚡ Loading GPU…" : "⚡ Unloading GPU…";
+      try {
+        const r = await fetch("/api/gpu_mode", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ enabled: next })
+        });
+        if (r.ok) {
+          await refreshState();
+          runConvert();
+        }
+      } finally {
+        gpuBtnEl.disabled = false;
+      }
+    });
+  }
+  document.getElementById("btn-clear").addEventListener("click", () => {
+    const ta = document.getElementById("pg-input");
+    ta.value = "";
+    ta.focus();
+    runConvert();
+  });
+
+  document.getElementById("cat-stage-select").addEventListener("change", (e) => {
+    state.selectedCatModel = e.target.value;
+    if (state.latestData) {
+      renderCategories(state.latestData.benchmarks || []);
+    }
+  });
+
+  updateClock();
+  setInterval(updateClock, 1000);
+  runConvert();
+  refreshState();
+  setInterval(refreshState, 3000);
+})();
+</script>
+</body>
+</html>
