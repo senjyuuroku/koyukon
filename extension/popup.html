@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<title>古猶今 — 正字・正仮名</title>
+<style>
+  :root {
+    --bg: #0b0d13; --card: #131722; --border: #232a3d;
+    --text: #e6eaf2; --muted: #8b95ab; --accent: #7aa2f7;
+    --green: #9ece6a; --amber: #e0af68; --red: #f7768e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 14px; width: 310px;
+    background: var(--bg); color: var(--text);
+    font-family: "Inter", "Noto Sans JP", system-ui, sans-serif; font-size: 13px;
+  }
+  .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .title { font-weight: 700; font-size: 15px; }
+  .title span { font-family: "Noto Serif JP", serif; color: var(--amber); margin-right: 6px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; font-size: 11px; background: #192033; border: 1px solid var(--border); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--green); }
+  .dot.err { background: var(--red); }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+  .row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; }
+  .row label { color: var(--text); font-size: 12.5px; }
+  .row .sub { color: var(--muted); font-size: 11px; }
+  select, input[type="text"] {
+    background: #171d2e; color: var(--text); border: 1px solid #2d3650; border-radius: 6px;
+    padding: 4px 7px; font-size: 12px;
+  }
+  input[type="text"] { width: 100%; margin-top: 5px; }
+  input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+  .actions { display: flex; gap: 8px; margin-top: 4px; }
+  button {
+    flex: 1; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--accent);
+    background: rgba(122, 162, 247, 0.16); color: var(--text); font-weight: 600; font-size: 12px; cursor: pointer;
+  }
+  button.sec { border-color: var(--border); background: #192033; color: var(--muted); }
+  button:hover { opacity: 0.9; }
+  .tab-stats {
+    display: none;
+    border-top: 1px solid #1e2538;
+    margin-top: 6px;
+    padding-top: 7px;
+    font-size: 11px;
+    color: var(--muted);
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .tab-stats.visible { display: flex; }
+  .tab-stats strong { color: var(--accent); font-weight: 600; }
+</style>
+</head>
+<body>
+  <div class="head">
+    <div class="title"><span>古猶今</span>正字・正仮名</div>
+    <div id="srv-pill" class="pill"><span id="srv-dot" class="dot"></span><span id="srv-txt">Checking...</span></div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <label for="opt-enabled"><b>Auto-Convert All Pages</b></label>
+        <div class="sub">Paragraph-context Japanese conversion</div>
+      </div>
+      <input type="checkbox" id="opt-enabled" />
+    </div>
+    <div class="row" style="border-top:1px solid #1e2538;margin-top:4px;padding-top:8px;">
+      <div>
+        <label for="opt-site-off">Pause on this site</label>
+        <div class="sub" id="site-host">—</div>
+      </div>
+      <input type="checkbox" id="opt-site-off" />
+    </div>
+    <div id="tab-stats" class="tab-stats">
+      <span id="tab-stats-label">This tab</span>
+      <span id="tab-stats-val"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <label for="opt-kakikae">書きかえ (Kakikae)</label>
+      <select id="opt-kakikae">
+        <option value="off">OFF (正字のみ)</option>
+        <option value="standard">STANDARD (聯絡・編輯)</option>
+        <option value="strict">STRICT (刺戟・浸蝕)</option>
+      </select>
+    </div>
+    <div class="row">
+      <label for="opt-sokuon">促音・拗音</label>
+      <select id="opt-sokuon">
+        <option value="large">LARGE (言つて)</option>
+        <option value="small">SMALL (言って)</option>
+      </select>
+    </div>
+    <div class="row">
+      <label for="opt-jion">字音仮名遣い (Jion)</label>
+      <select id="opt-jion">
+        <option value="on">ON (くわじ・ぢしん)</option>
+        <option value="off">OFF (和語のみ)</option>
+      </select>
+    </div>
+    <div class="row">
+      <label for="opt-you">一段推量 (〜よう)</label>
+      <select id="opt-you">
+        <option value="conservative">食べよう</option>
+        <option value="yau">食べやう</option>
+      </select>
+    </div>
+    <div class="row">
+      <label for="opt-mazegaki">交ぜ書き補正 (改ざん→改竄)</label>
+      <input type="checkbox" id="opt-mazegaki" checked />
+    </div>
+    <div class="row">
+      <label for="opt-ivs">康熙字典体 (SVS)</label>
+      <input type="checkbox" id="opt-ivs" />
+    </div>
+  </div>
+
+  <div class="card">
+    <label for="opt-url" style="color:var(--muted);font-size:11px;">Local Backend Server URL</label>
+    <input type="text" id="opt-url" value="http://127.0.0.1:8765" />
+  </div>
+
+  <div class="actions">
+    <button id="btn-now">Re-convert Tab</button>
+    <button id="btn-open" class="sec">Open Playground</button>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "古猶今 — 正字・正仮名 Auto Converter",
+  "short_name": "古猶今",
+  "version": "1.1.0",
+  "description": "古猶今 (こゆうこん): Automatically converts Modern Japanese web pages into historical 正字・正仮名 (旧字体・歴史的仮名遣い) using your local hybrid engine.",
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*",
+    "http://192.168.*/*"
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "古猶今 — 正字・正仮名",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "scripts": ["background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["stitching.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "seiji-seikana@local",
+      "strict_min_version": "109.0"
+    }
+  }
+}
