@@ -1,0 +1,89 @@
+{"id": "k1_001", "category": "kanji_1to1", "modern": "国立大学の図書館で古い歴史書を読む。", "seiji": "國立大學の圖書館で古い歷史書を讀む。", "notes": "Core 1-to-1 shinjitai->seiji"}
+{"id": "k1_002", "category": "kanji_1to1", "modern": "鉄道の駅前広場には桜の木が並んでいる。", "seiji": "鐵道の驛前廣場には櫻の木が竝んでゐる。", "notes": "鐵驛廣櫻竝 + てゐる"}
+{"id": "k1_003", "category": "kanji_1to1", "modern": "塩と麦から作った麺と麹の香りを味わう。", "seiji": "鹽と麥から作った麵と麴の香りを味はふ。", "notes": "鹽麥麵麴 + 味はふ"}
+{"id": "k1_004", "category": "kanji_1to1", "modern": "県庁の旧館は戦後の復興を象徴している。", "seiji": "縣廳の舊館は戰後の復興を象徵してゐる。", "notes": "縣廳舊戰 + 象徵"}
+{"id": "k1_005", "category": "kanji_1to1", "modern": "昼の会議で重要な意見を発表し、賛成を得た。", "seiji": "晝の會議で重要な意見を發表し、贊成を得た。", "notes": "晝會發贊"}
+{"id": "k1_006", "category": "kanji_1to1", "modern": "黒板に書いた数式を慎重に検証する。", "seiji": "黑板に書いた數式を愼重に檢證する。", "notes": "黑數愼檢證"}
+{"id": "k1_007", "category": "kanji_1to1", "modern": "鴎が海辺を飛び、竜のような雲が流れている。", "seiji": "鷗が海邊を飛び、龍のやうな雲が流れてゐる。", "notes": "表外字 鷗 + 邊龍 + やうな"}
+{"id": "k1_008", "category": "kanji_1to1", "modern": "歯の治療を終えて、薬局で薬を受け取った。", "seiji": "齒の治療を終へて、藥局で藥を受け取った。", "notes": "齒藥 + 終へて"}
+{"id": "k1_009", "category": "kanji_1to1", "modern": "実体経済の変動が労働者の生活に影響を与える。", "seiji": "實體經濟の變動が勞働者の生活に影響を與へる。", "notes": "實體經濟變勞與 + へる"}
+{"id": "k1_010", "category": "kanji_1to1", "modern": "厳粛な雰囲気の中で礼拝が行われた。", "seiji": "嚴肅な雰圍氣の中で禮拜が行はれた。", "notes": "嚴肅圍氣禮拜 + 行はれた"}
+{"id": "kn_001", "category": "kanji_1toN", "modern": "駅で弁当を買って列車に乗った。", "seiji": "驛で辨當を買って列車に乘った。", "notes": "弁 -> 辨 (辨當)"}
+{"id": "kn_002", "category": "kanji_1toN", "modern": "桜の花弁が風に舞って落ちてきた。", "seiji": "櫻の花瓣が風に舞って落ちてきた。", "notes": "弁 -> 瓣 (花瓣)"}
+{"id": "kn_003", "category": "kanji_1toN", "modern": "弁護士は法廷で雄弁に弁護を展開した。", "seiji": "辯護士は法廷で雄辯に辯護を展開した。", "notes": "弁 -> 辯 (辯護/雄辯)"}
+{"id": "kn_004", "category": "kanji_1toN", "modern": "善悪を弁別し、大阪弁で弁明した。", "seiji": "善惡を辨別し、大阪辯で辯明した。", "notes": "Mixed 辨別 + 辯 in one sentence"}
+{"id": "kn_005", "category": "kanji_1toN", "modern": "明日の予定を変更する予算は残っていない。", "seiji": "明日の豫定を變更する豫算は殘ってゐない。", "notes": "予 -> 豫 (豫定/豫算)"}
+{"id": "kn_006", "category": "kanji_1toN", "modern": "予はすでにその事実を予測していた。", "seiji": "予はすでにその事實を豫測してゐた。", "notes": "First-person 予 stays 予, 予測 -> 豫測"}
+{"id": "kn_007", "category": "kanji_1toN", "modern": "余は時間的な余裕がないと答えた。", "seiji": "余は時間的な餘裕がないと答へた。", "notes": "First-person 余 stays 余, 余裕 -> 餘裕"}
+{"id": "kn_008", "category": "kanji_1toN", "modern": "伝統芸術の舞台を台北で観劇した。", "seiji": "傳統藝術の舞臺を臺北で觀劇した。", "notes": "芸 -> 藝, 台 -> 臺"}
+{"id": "kn_009", "category": "kanji_1toN", "modern": "天台宗の古文書が台覧に供された。", "seiji": "天台宗の古文書が台覽に供された。", "notes": "天台宗 & 台覧 keep 台 (NOT 臺)"}
+{"id": "kn_010", "category": "kanji_1toN", "modern": "非常用の缶詰を倉庫の奥に備えた。", "seiji": "非常用の罐詰を倉庫の奧に備へた。", "notes": "缶 -> 罐 (罐詰)"}
+{"id": "kn_011", "category": "kanji_1toN", "modern": "議論の欠点を指摘している最中に欠伸が出た。", "seiji": "議論の缺點を指摘してゐる最中に欠伸が出た。", "notes": "欠点 -> 缺點, 欠伸(あくび) keeps 欠"}
+{"id": "kn_012", "category": "kanji_1toN", "modern": "辺境の村で一万円の古銭を見つけた。", "seiji": "邊境の村で一萬圓の古錢を見つけた。", "notes": "辺 -> 邊, 万 -> 萬"}
+{"id": "kk_001", "category": "kakikae", "modern": "編集部に連絡して総合的な調査を依頼した。", "seiji": "編輯部に聯絡して綜合的な調査を依賴した。", "notes": "編集->編輯, 連絡->聯絡, 総合->綜合"}
+{"id": "kk_002", "category": "kakikae", "modern": "知的な議論と豊かな知恵が求められる。", "seiji": "智的な議論と豐かな智慧が求められる。", "notes": "知的->智的, 豊->豐, 知恵->智慧"}
+{"id": "kk_003", "category": "kakikae", "modern": "専門的な知識を統合して新たな理論を築いた。", "seiji": "專門的な知識を統合して新たな理論を築いた。", "notes": "Negative trap: 知識 stays 知識, 統合 stays 統合!"}
+{"id": "kk_004", "category": "kakikae", "modern": "強い台風の影響で鉄道車両の運行に障害が出た。", "seiji": "強い颱風の影響で鐵道車輛の運行に障礙が出た。", "notes": "台風->颱風, 車両->車輛, 障害->障礙"}
+{"id": "kk_005", "category": "kakikae", "modern": "古代の遺跡から出土した文書を抜粋して翻訳した。", "seiji": "古代の遺蹟から出土した文書を拔萃して飜譯した。", "notes": "遺跡->遺蹟, 抜粋->拔萃, 翻訳->飜譯"}
+{"id": "kk_006", "category": "kakikae", "modern": "連邦政府は反乱を鎮圧するため防御線を築いた。", "seiji": "聯邦政府は叛亂を鎭壓するため防禦線を築いた。", "notes": "連邦->聯邦, 反乱->叛亂, 防御->防禦"}
+{"id": "kk_007", "category": "kakikae", "modern": "批評家はその作品を絶賛し、詳細な注釈を付けた。", "seiji": "批評家はその作品を絶讚し、詳細な註釋を付けた。", "notes": "絶賛->絶讚, 注釈->註釋"}
+{"id": "kk_008", "category": "kakikae", "modern": "宇宙の膨張と人類の英知について連想が広がる。", "seiji": "宇宙の膨脹と人類の叡智について聯想が廣がる。", "notes": "膨張->膨脹, 英知->叡智, 連想->聯想"}
+{"id": "kk_009", "category": "kakikae", "modern": "無知な大衆を扇動する演説は危険だ。", "seiji": "無智な大衆を煽動する演說は危險だ。", "notes": "無知->無智, 扇動->煽動"}
+{"id": "kk_010", "category": "kakikae", "modern": "国際連盟の解散後、各国は新たな連合を模索した。", "seiji": "國際聯盟の解散後、各國は新たな聯合を模索した。", "notes": "連盟->聯盟, 連合->聯合"}
+{"id": "kh_001", "category": "kana_hagyou", "modern": "私はそう思うが、彼はそう思わないと言った。", "seiji": "私はさう思ふが、彼はさう思はないと言った。", "notes": "思ふ / 思はない + さう"}
+{"id": "kh_002", "category": "kana_hagyou", "modern": "昨日もきょうもかわのまえのいえで笑い声がした。", "seiji": "昨日もけふもかはのまへのいへで笑ひ聲がした。", "notes": "けふ / かは / まへ / いへ / 笑ひ聲"}
+{"id": "kh_003", "category": "kana_hagyou", "modern": "手を洗う前に顔のにおいを気にする。", "seiji": "手を洗ふ前に顏のにほひを氣にする。", "notes": "洗ふ / 顏 / にほひ / 氣"}
+{"id": "kh_004", "category": "kana_hagyou", "modern": "誤りを直すためには、なお一層の努力が必要だ。", "seiji": "誤りを直すためには、なほ一層の努力が必要だ。", "notes": "なほ (猶/尚)"}
+{"id": "kh_005", "category": "kana_hagyou", "modern": "思い違いを問い正し、互いに笑い合う。", "seiji": "思ひ違ひを問ひ正し、互ひに笑ひ合ふ。", "notes": "ハ行転呼 compound verbs"}
+{"id": "kh_006", "category": "kana_hagyou", "modern": "道具を使うだけでなく、危うい場面を救う。", "seiji": "道具を使ふだけでなく、危ふい場面を救ふ。", "notes": "使ふ / 危ふい / 救ふ"}
+{"id": "kh_007", "category": "kana_hagyou", "modern": "きのう買った本をきょう読み終えた。", "seiji": "きのふ買った本をけふ讀み終へた。", "notes": "きのふ / けふ / 終へた"}
+{"id": "kh_008", "category": "kana_hagyou", "modern": "風に向かって戦い、決して従わない。", "seiji": "風に向かって戰ひ、決して從はない。", "notes": "向かって stays 向かって; 戰ひ / 從はない"}
+{"id": "kw_001", "category": "kana_wagyou", "modern": "おとことおんなが静かなこえで話し合っている。", "seiji": "をとことをんなが靜かなこゑで話し合ってゐる。", "notes": "をとこ / をんな / こゑ / てゐる"}
+{"id": "kw_002", "category": "kana_wagyou", "modern": "庭に木を植える方法を子どもに教える。", "seiji": "庭に木を植ゑる方法を子どもに教へる。", "notes": "植ゑる / 教へる (MAZE:OFF keeps 子ども)"}
+{"id": "kw_003", "category": "kana_wagyou", "modern": "あおい空の下、いなかで祭りのおどりが始まる。", "seiji": "あをい空の下、ゐなかで祭りのをどりが始まる。", "notes": "あをい / ゐなか / をどり"}
+{"id": "kw_004", "category": "kana_wagyou", "modern": "仕事がおわったら、神社へまいるつもりだ。", "seiji": "仕事がをはったら、神社へまゐるつもりだ。", "notes": "をはったら / まゐる"}
+{"id": "kw_005", "category": "kana_wagyou", "modern": "重い石を据える位置を決めて、ようやく仕事が終わる。", "seiji": "重い石を据ゑる位置を決めて、やうやく仕事が終はる。", "notes": "据ゑる / やうやく(漸く) / 終はる"}
+{"id": "kw_006", "category": "kana_wagyou", "modern": "おいに本をあげて、おり紙をおる。", "seiji": "をひに本をあげて、をり紙ををる。", "notes": "をひ(甥), をる(折る)"}
+{"id": "ky_001", "category": "kana_yotsugana", "modern": "つめたいみずを飲み、まず心を落ち着けた。", "seiji": "つめたいみづを飮み、まづ心を落ち着けた。", "notes": "みづ / まづ"}
+{"id": "ky_002", "category": "kana_yotsugana", "modern": "鼻血が止まらず、恥ずかしい思いをした。", "seiji": "鼻血が止まらず、恥づかしい思ひをした。", "notes": "恥づかしい / 思ひ"}
+{"id": "ky_003", "category": "kana_yotsugana", "modern": "いずれ自ら門を閉じる日が来るだろう。", "seiji": "いづれ自ら門を閉ぢる日が來るだらう。", "notes": "いづれ / 閉ぢる / だらう"}
+{"id": "ky_004", "category": "kana_yotsugana", "modern": "正しい仮名遣いを学び、おのずから理解が深まる。", "seiji": "正しい假名遣ひを學び、おのづから理解が深まる。", "notes": "假名遣ひ / おのづから"}
+{"id": "ky_005", "category": "kana_yotsugana", "modern": "ふじ山を眺めながら、ふじの花の下を歩いた。", "seiji": "ふじ山を眺めながら、ふぢの花の下を步いた。", "notes": "富士(ふじ) vs 藤(ふぢ), 歩->步!"}
+{"id": "ky_006", "category": "kana_yotsugana", "modern": "雨が降りつづき、布がちぢんでしまった。", "seiji": "雨が降りつづき、布がちぢんでしまった。", "notes": "つづく / ちぢむ stay づ/ぢ"}
+{"id": "ky_007", "category": "kana_yotsugana", "modern": "古いきずが痛み、めずらしい薬を探した。", "seiji": "古いきずが痛み、めづらしい藥を探した。", "notes": "傷(きず) stays ず, 珍しい -> めづらしい"}
+{"id": "km_001", "category": "kana_homographs", "modern": "ここにいるのは私だけで、お金はいらない。", "seiji": "ここにゐるのは私だけで、お金はいらない。", "notes": "居る(ゐる) vs 要る(いる)"}
+{"id": "km_002", "category": "kana_homographs", "modern": "部屋にいる猫が箱の中に入る。", "seiji": "部屋にゐる猫が箱の中に入る。", "notes": "居る(ゐる) vs 入る(いる)"}
+{"id": "km_003", "category": "kana_homographs", "modern": "ここにおる老人が静かに紙をおる。", "seiji": "ここにをる老人が靜かに紙ををる。", "notes": "居る(をる) and 折る(をる); 織る is おる"}
+{"id": "km_004", "category": "kana_homographs", "modern": "雨が降りそうなので、川にそう道を急いだ。", "seiji": "雨が降りさうなので、川にそふ道を急いだ。", "notes": "様態(さう) vs 沿ふ(そふ)"}
+{"id": "km_005", "category": "kana_homographs", "modern": "大きなじしんが起きたが、彼にはじしんがあった。", "seiji": "大きなぢしんが起きたが、彼にはじしんがあった。", "notes": "地震(ぢしん) vs 自信(じしん)"}
+{"id": "km_006", "category": "kana_homographs", "modern": "淡いこいをする一方で、こい味の茶を好んだ。", "seiji": "淡いこひをする一方で、こい味の茶を好んだ。", "notes": "恋(こひ) vs 濃い(こい)"}
+{"id": "km_007", "category": "kana_homographs", "modern": "浜辺でかいを拾ってから、今夜のかいに出る。", "seiji": "濱邊でかひを拾ってから、今夜のくわいに出る。", "notes": "貝(かひ) vs 会(くわい under JION:ON)"}
+{"id": "km_008", "category": "kana_homographs", "modern": "あいを込めて、美しいあいを染める。", "seiji": "あいを込めて、美しいあゐを染める。", "notes": "愛(あい) vs 藍(あゐ) per 日本国語大辞典2"}
+{"id": "km_009", "category": "kana_homographs", "modern": "つめたいみずを飲み、わき目もみず走った。", "seiji": "つめたいみづを飮み、わき目もみず走った。", "notes": "水(みづ) vs 見ず(みず)"}
+{"id": "km_010", "category": "kana_homographs", "modern": "ようが済んだあと、酒にようと花のようだと言った。", "seiji": "ようが濟んだあと、酒にゑふと花のやうだと言った。", "notes": "用(よう) vs 酔ふ(ゑふ) vs 様だ(やうだ)"}
+{"id": "ko_001", "category": "kana_o_long", "modern": "おおきいおおかみがとおい山をとおり抜けた。", "seiji": "おほきいおほかみがとほい山をとほり拔けた。", "notes": "おほきい / おほかみ / とほい / とほり"}
+{"id": "ko_002", "category": "kana_o_long", "modern": "こおりのように冷たい風がほおをなでる。", "seiji": "こほりのやうに冷たい風がほほをなでる。", "notes": "こほり / ほほ / やうに"}
+{"id": "ko_003", "category": "kana_o_long", "modern": "おおくの人が集まり、おおむね賛成ともうした。", "seiji": "おほくの人が集まり、おほむね贊成とまうした。", "notes": "おほく / おほむね / まうした"}
+{"id": "ko_004", "category": "kana_o_long", "modern": "ようかととおかの間に利益をもうける計画だ。", "seiji": "やうかととをかの間に利益をまうける計畫だ。", "notes": "やうか(八日) / とをか(十日) / まうける"}
+{"id": "mg_001", "category": "modern_grammar", "modern": "おはようございます、いつも本当にありがとうございます。", "seiji": "おはやうございます、いつも本當にありがたうございます。", "notes": "おはやう / ありがたう"}
+{"id": "mg_002", "category": "modern_grammar", "modern": "明日は雨が降るでしょうから、早めに出かけましょう。", "seiji": "明日は雨が降るでせうから、早めに出かけませう。", "notes": "でせう / ませう"}
+{"id": "mg_003", "category": "modern_grammar", "modern": "今すぐ本を買おう、そして図書館へ行こう。", "seiji": "今すぐ本を買はう、そして圖書館へ行かう。", "notes": "五段意志形: 買はう / 行かう"}
+{"id": "mg_004", "category": "modern_grammar", "modern": "静かに本を読もう、友人と話そう、少し待とう。", "seiji": "靜かに本を讀まう、友人と話さう、少し待たう。", "notes": "五段意志形: 讀まう / 話さう / 待たう"}
+{"id": "mg_005", "category": "modern_grammar", "modern": "夕飯を食べようと思い、そろそろ来ようとしている。", "seiji": "夕飯を食べようと思ひ、そろそろ來ようとしてゐる。", "notes": "一段/カ変 よう stays よう (conservative!)"}
+{"id": "mg_006", "category": "modern_grammar", "modern": "そういう考え方もこういう意見もどういう理由だろう。", "seiji": "さういふ考へ方もかういふ意見もどういふ理由だらう。", "notes": "さういふ / かういふ / どういふ / だらう"}
+{"id": "mg_007", "category": "modern_grammar", "modern": "ちょうどずいぶん前から待っていたところです。", "seiji": "ちゃうどずゐぶん前から待ってゐたところです。", "notes": "ちゃうど(canonical small) / ずゐぶん / てゐた"}
+{"id": "mg_008", "category": "modern_grammar", "modern": "うっかり秘密を言っちゃったけど、まあいいだろう。", "seiji": "うっかり祕密を言っちゃったけど、まあいいだらう。", "notes": "Colloquial contraction preserved cleanly"}
+{"id": "ji_001", "category": "jion_kana", "modern": "ちょうちょうがとうきょうの公園を飛んでいる。", "seiji": "てふてふがとうきゃうの公園を飛んでゐる。", "notes": "蝶々(てふてふ) / 東京(とうきゃう)"}
+{"id": "ji_002", "category": "jion_kana", "modern": "がいこくから来た学者がかがくの実験を行う。", "seiji": "ぐわいこくから來た學者がくわがくの實驗を行ふ。", "notes": "外国(ぐわいこく) / 科学(くわがく)"}
+{"id": "ji_003", "category": "jion_kana", "modern": "かじが起きてきゅうきゅう車が駆けつけた。", "seiji": "くわじが起きてきうきふ車が驅けつけた。", "notes": "火事(くわじ) / 救急(きうきふ)"}
+{"id": "ji_004", "category": "jion_kana", "modern": "新しいしょうせつをけんきゅうする会を開いた。", "seiji": "新しいせうせつをけんきうする會を開いた。", "notes": "小説(せうせつ) / 研究(けんきう)"}
+{"id": "mt_001", "category": "modern_tech", "modern": "GPUでニューラルネットワークを学習している。", "seiji": "GPUでニューラルネットワークを學習してゐる。", "notes": "ASCII & katakana loanwords preserved 100%"}
+{"id": "mt_002", "category": "modern_tech", "modern": "AIエージェントの推論速度が大幅に向上した。", "seiji": "AIエージェントの推論速度が大幅に向上した。", "notes": "No false positive edits on modern tech"}
+{"id": "mt_003", "category": "modern_tech", "modern": "スマートフォンの画面が割れてしまって困っている。", "seiji": "スマートフォンの畫面が割れてしまって困ってゐる。", "notes": "畫 + てゐる, loanword intact"}
+{"id": "mt_004", "category": "modern_tech", "modern": "最新のデータベース設計とクラウド運用を検証する。", "seiji": "最新のデータベース設計とクラウド運用を檢證する。", "notes": "檢證 + modern tech intact"}
+{"id": "mt_005", "category": "modern_tech", "modern": "サーバーの連絡網を整備し、障害発生時に即座に対応する。", "seiji": "サーバーの聯絡網を整備し、障礙發生時に卽座に對應する。", "notes": "聯絡/障礙/發生/卽座/對應 + katakana intact"}
+{"id": "rc_001", "category": "classic_prose", "modern": "親譲りの無鉄砲で子供の時から損ばかりしている。", "seiji": "親讓りの無鐵砲で子供の時から損ばかりしてゐる。", "notes": "Soseki Botchan opening"}
+{"id": "rc_002", "category": "classic_prose", "modern": "国境の長いトンネルを抜けると雪国であった。", "seiji": "國境の長いトンネルを拔けると雪國であった。", "notes": "Kawabata Yukiguni opening"}
+{"id": "rc_003", "category": "classic_prose", "modern": "ある日の暮方のことである。一人の下人が羅生門の下で雨やみを待っていた。", "seiji": "ある日の暮方のことである。一人の下人が羅生門の下で雨やみを待ってゐた。", "notes": "Akutagawa Rashomon opening"}
+{"id": "rc_004", "category": "classic_prose", "modern": "山路を登りながら、こう考えた。智に働けば角が立つ。", "seiji": "山路を登りながら、かう考へた。智に働けば角が立つ。", "notes": "Soseki Kusamakura opening"}
+{"id": "rc_005", "category": "classic_prose", "modern": "メロスは激怒した。必ず、かの邪智暴虐の王を除かなければならぬと決意した。", "seiji": "メロスは激怒した。必ず、かの邪智暴虐の王を除かなければならぬと決意した。", "notes": "Dazai Hashire Merosu opening (no false positives)"}
