@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+
+# Secrets / local env
+.env
+.env.*
+
+# Large corpora, datasets, dictionaries, checkpoints, and runtime outputs
+data/raw/
+data/processed/
+data/synthetic/
+data/review/
+data/lexicons/
+checkpoints/
+outputs/
+wandb/
+*.safetensors
+*.onnx
+*.onnx.data
+*.sqlite
+*.sqlite3
+*.gguf
+*.bin
+*.pt
+*.parquet
+*.zst
+*.mdx
+*.epub
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
