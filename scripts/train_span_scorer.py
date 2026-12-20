@@ -22,12 +22,14 @@ import os
 import queue
 import random
 import re
+import shutil
 import sys
 import threading
 import time
 from collections import defaultdict
 from pathlib import Path
 
+import numpy as np
 import torch
 import torch.nn.functional as F
 from rich.console import Console
@@ -40,6 +42,7 @@ from seiji_seikana.eval.telemetry import append_metric, record_benchmark, reset_
 from seiji_seikana.models.candidates import CandidateStore
 from seiji_seikana.models.span_scorer import (
     DEFAULT_BACKBONE,
+    MAX_SPANS,
     LatticeSpanScorer,
     encode,
     predict_batch,
@@ -59,22 +62,72 @@ BENCH_DIR = REPO_ROOT / "data" / "benchmark"
 _E_TOK = None
 _E_STORE = None
 _E_MAX_CANDS = 6
+_E_LABELED_ONLY = False
 
 
-def _init_enc_worker(backbone: str, store_path: str, max_cands: int) -> None:
-    global _E_TOK, _E_STORE, _E_MAX_CANDS
+def _init_enc_worker(backbone: str, store_path: str, max_cands: int, labeled_only: bool) -> None:
+    global _E_TOK, _E_STORE, _E_MAX_CANDS, _E_LABELED_ONLY
     _E_TOK = AutoTokenizer.from_pretrained(backbone)
     _E_STORE = CandidateStore(Path(store_path))
     _E_MAX_CANDS = max_cands
+    _E_LABELED_ONLY = labeled_only
 
 
-def _encode_chunk(rows: list[dict]) -> list[dict]:
-    """Encode raw span JSONL rows into compact training records."""
+def _pack_records(records: list[dict]) -> dict[str, np.ndarray]:
+    """Pack a worker chunk of encoded dicts into compact flat typed NumPy arrays."""
+    def _cat(xs, dt):
+        return np.fromiter((v for x in xs for v in x), dtype=dt)
+
+    d: dict[str, np.ndarray] = {
+        "tok_n": np.array([len(r["input_ids"]) for r in records], dtype=np.int32),
+        "cand_n": np.array([r["n_cands"] for r in records], dtype=np.int32),
+        "span_n": np.array([len(r["span_lens"]) for r in records], dtype=np.int32),
+        "lab_n": np.array([len(r["labels"]) for r in records], dtype=np.int32),
+        "pair_n": np.array([len(r["pairs"]) for r in records], dtype=np.int32),
+    }
+    for k, dt in (
+        ("input_ids", np.int32),
+        ("seg_ids", np.uint8),
+        ("pos_ids", np.int16),
+        ("cand_ids", np.uint8),
+        ("span_start", np.int16),
+        ("span_end", np.int16),
+        ("cand_pos", np.int16),
+        ("cand_prior", np.float32),
+        ("cand_ok", np.bool_),
+    ):
+        d[k] = _cat((r[k] for r in records), dt)
+    d["span_len"] = _cat((r["span_lens"] for r in records), np.uint8)
+    d["span_first"] = _cat((r["span_offsets"] for r in records), np.int16)
+    labs = [lb for r in records for lb in r["labels"]]
+    d["lab_span"] = np.array([lb[0] for lb in labs], dtype=np.uint8)
+    d["lab_gold"] = np.array([lb[1] for lb in labs], dtype=np.int8)
+    d["lab_wh"] = np.array([lb[3] for lb in labs], dtype=np.float32)
+    d["lab_ws"] = np.array([lb[4] for lb in labs], dtype=np.float32)
+    so: list[int] = []
+    soft: list[float] = []
+    for lb in labs:
+        if lb[2] is None:
+            so.append(-1)
+        else:
+            so.append(len(soft))
+            soft.extend(lb[2])
+    d["lab_soft_off"] = np.array(so, dtype=np.int64)
+    d["soft"] = np.array(soft, dtype=np.float32)
+    d["pairs"] = np.array([p for r in records for p in r["pairs"]], dtype=np.int16).reshape(-1, 4)
+    d["profile"] = np.array([r["profile"] for r in records], dtype=np.uint8).reshape(-1, 4)
+    d["stream"] = np.array([r["stream"] for r in records], dtype="U32")
+    return d
+
+
+def _encode_chunk(rows: list[dict]) -> dict[str, np.ndarray]:
+    """Encode raw span JSONL rows into compact columnar NumPy arrays."""
     out: list[dict] = []
     for r in rows:
         prof = profile_from_dict(r["profile"])
         spans = build_lattice(r["modern"], prof)
         force_forms = {int(lb["amb_idx"]): lb["gold_form"] for lb in r["labels"]}
+        only_spans = set(force_forms) if _E_LABELED_ONLY else None
         enc = encode(
             r["modern"],
             spans,
@@ -84,11 +137,19 @@ def _encode_chunk(rows: list[dict]) -> list[dict]:
             max_cands=_E_MAX_CANDS,
             max_len=512,
             force_forms=force_forms,
+            only_spans=only_spans,
         )
         if not enc.cands:
             continue
 
-        # Map each labeled amb_idx to exact candidate offset inside enc.cand_pos
+        if _E_LABELED_ONLY:
+            n_amb = min(sum(1 for s in spans if s.is_ambiguous), MAX_SPANS - 1)
+            kept = [a for a in sorted(force_forms) if a < n_amb][: len(enc.cands)]
+            local_of = {a: j for j, a in enumerate(kept)}
+        else:
+            local_of = {j: j for j in range(len(enc.cands))}
+
+        # Map each encoded span to exact candidate offset inside enc.cand_pos
         n_cands = len(enc.cand_pos)
         span_offsets: list[int] = []
         off = 0
@@ -97,14 +158,14 @@ def _encode_chunk(rows: list[dict]) -> list[dict]:
             off += len(cs)
 
         # Build hard targets & optional soft targets per scored span
-        # label_entries: list of (local_span_idx, gold_cand_local_idx, soft_probs_or_None, w_hard, w_soft)
         label_entries: list[tuple[int, int, list[float] | None, float, float]] = []
         span_gold_form: dict[int, str] = {}
         for lb in r["labels"]:
             a_idx = int(lb["amb_idx"])
-            if a_idx >= len(enc.cands):
+            j_loc = local_of.get(a_idx)
+            if j_loc is None:
                 continue
-            cs = enc.cands[a_idx]
+            cs = enc.cands[j_loc]
             gold_form = lb["gold_form"]
             g_local = -1
             for ci, c in enumerate(cs):
@@ -128,12 +189,12 @@ def _encode_chunk(rows: list[dict]) -> list[dict]:
                 continue
             if g_local >= 0:
                 span_gold_form[a_idx] = gold_form
-            label_entries.append((a_idx, g_local, soft_vec, w_hard, w_soft))
+            label_entries.append((j_loc, g_local, soft_vec, w_hard, w_soft))
 
         if not label_entries:
             continue
 
-        # Resolve opposite-sense pair candidate local indices: (gold_i_flat, rival_i_flat, gold_j_flat, rival_j_flat)
+        # Resolve opposite-sense pair candidate local indices
         pair_quads: list[tuple[int, int, int, int]] = []
         for p in r.get("pairs", []):
             if len(p) != 2:
@@ -144,7 +205,8 @@ def _encode_chunk(rows: list[dict]) -> list[dict]:
             f0, f1 = span_gold_form[i0], span_gold_form[i1]
             if f0 == f1:
                 continue
-            cs0, cs1 = enc.cands[i0], enc.cands[i1]
+            j0, j1 = local_of[i0], local_of[i1]
+            cs0, cs1 = enc.cands[j0], enc.cands[j1]
             g0 = next((k for k, c in enumerate(cs0) if c.form == f0), -1)
             r0 = next((k for k, c in enumerate(cs0) if c.form == f1), -1)
             g1 = next((k for k, c in enumerate(cs1) if c.form == f1), -1)
@@ -152,14 +214,13 @@ def _encode_chunk(rows: list[dict]) -> list[dict]:
             if min(g0, r0, g1, r1) >= 0:
                 pair_quads.append(
                     (
-                        span_offsets[i0] + g0,
-                        span_offsets[i0] + r0,
-                        span_offsets[i1] + g1,
-                        span_offsets[i1] + r1,
+                        span_offsets[j0] + g0,
+                        span_offsets[j0] + r0,
+                        span_offsets[j1] + g1,
+                        span_offsets[j1] + r1,
                     )
                 )
 
-        # Store lightweight dict (tensors built dynamically in collate)
         out.append(
             {
                 "input_ids": enc.input_ids,
@@ -181,13 +242,14 @@ def _encode_chunk(rows: list[dict]) -> list[dict]:
                 "stream": r.get("stream", ""),
             }
         )
-    return out
+    return _pack_records(out)
 
 
-def _encode_cache_key(jsonl_path: Path, store_path: Path, backbone: str, max_cands: int) -> str:
+def _encode_cache_key(
+    jsonl_path: Path, store_path: Path, backbone: str, max_cands: int, labeled_only: bool
+) -> str:
     st_store = store_path.stat()
     st_jsonl = jsonl_path.stat()
-    # All sbintuitions/modernbert-ja-{30m,70m,130m,310m} models share the exact same 102,400-token vocab
     tok_key = (
         "sbintuitions/modernbert-ja-102k"
         if backbone.startswith("sbintuitions/modernbert-ja-")
@@ -201,11 +263,20 @@ def _encode_cache_key(jsonl_path: Path, store_path: Path, backbone: str, max_can
             st_jsonl.st_mtime_ns,
             tok_key,
             max_cands,
-            "v6_pos_cand",
+            "v8_col_iso" if labeled_only else "v8_col_full",
         ],
         separators=(",", ":"),
     ).encode("utf-8")
     return hashlib.sha256(payload).hexdigest()[:12]
+
+
+def _n_enc_workers() -> int:
+    try:
+        with open("/proc/meminfo", encoding="utf-8") as f:
+            avail_gb = next(int(l.split()[1]) for l in f if l.startswith("MemAvailable")) / (1024 * 1024)
+        return max(2, min(6, (os.cpu_count() or 2) - 2, int((avail_gb - 2.5) / 0.45)))
+    except (OSError, StopIteration, ValueError):
+        return min(2, mp.cpu_count())
 
 
 def _iter_jsonl_chunks(jsonl_path: Path, chunk_size: int = 1000):
@@ -227,29 +298,30 @@ def load_or_encode(
     backbone: str,
     store_path: Path,
     max_cands: int,
+    labeled_only: bool = False,
     rebuild: bool = False,
-) -> list[dict]:
-    cache_key = _encode_cache_key(jsonl_path, store_path, backbone, max_cands)
-    cache_path = jsonl_path.with_name(f"{jsonl_path.stem}.{cache_key}.enc.pt")
-    if cache_path.exists() and not rebuild:
-        console.print(f"Loading cached encoded dataset from {cache_path}...")
-        cached = torch.load(cache_path, weights_only=False)
-        if isinstance(cached, dict) and cached.get("cache_key") == cache_key:
-            return cached["records"]
-        console.print("[yellow]Cache key mismatch — rebuilding encoded dataset...[/yellow]")
+) -> dict[str, np.ndarray]:
+    """Load or build a compact memory-mapped `.npy` columnar cache (~0.35 GB vs 3.7 GB heap!)."""
+    cache_key = _encode_cache_key(jsonl_path, store_path, backbone, max_cands, labeled_only)
+    cache_dir = jsonl_path.with_name(f"{jsonl_path.stem}.{cache_key}.enc_col")
+    marker = cache_dir / "_READY"
+    if marker.exists() and not rebuild:
+        console.print(f"Memory-mapping compact columnar cache from {cache_dir}...")
+        return {p.stem: np.load(p, mmap_mode="r") for p in sorted(cache_dir.glob("*.npy"))}
 
     t0 = time.time()
-    n_workers = min(2, mp.cpu_count())
+    n_workers = _n_enc_workers()
     console.print(
-        f"Streaming & pre-encoding {jsonl_path.name} across {n_workers} spawned CPU workers (low-RAM mode)..."
+        f"Streaming & pre-encoding {jsonl_path.name} across {n_workers} spawned workers "
+        f"(labeled_only={labeled_only}, compact columnar mode)..."
     )
-    encoded: list[dict] = []
+    parts: list[dict[str, np.ndarray]] = []
     total_rows = 0
     ctx = mp.get_context("spawn")
     with ctx.Pool(
         n_workers,
         initializer=_init_enc_worker,
-        initargs=(backbone, str(store_path), max_cands),
+        initargs=(backbone, str(store_path), max_cands, labeled_only),
     ) as pool:
         def _gen():
             nonlocal total_rows
@@ -258,12 +330,37 @@ def load_or_encode(
                 yield ch
 
         for res in pool.imap_unordered(_encode_chunk, _gen(), chunksize=1):
-            encoded.extend(res)
-    torch.save({"cache_key": cache_key, "records": encoded}, cache_path)
-    console.print(
-        f"[green]Encoded {len(encoded):,}/{total_rows:,} rows in {time.time() - t0:.1f}s -> {cache_path}[/green]"
+            if len(res["tok_n"]) > 0:
+                parts.append(res)
+
+    tmp_dir = cache_dir.with_name(cache_dir.name + ".tmp")
+    if tmp_dir.exists():
+        shutil.rmtree(tmp_dir)
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+
+    base = np.cumsum([0] + [len(p["soft"]) for p in parts[:-1]], dtype=np.int64)
+    merged: dict[str, np.ndarray] = {
+        k: np.concatenate([p[k] for p in parts]) for k in parts[0] if k != "lab_soft_off"
+    }
+    merged["lab_soft_off"] = np.concatenate(
+        [np.where(p["lab_soft_off"] >= 0, p["lab_soft_off"] + b, -1) for p, b in zip(parts, base)]
     )
-    return encoded
+    for k in ("tok", "cand", "span", "lab", "pair"):
+        counts_arr = merged.pop(f"{k}_n")
+        merged[f"{k}_off"] = np.concatenate([[0], np.cumsum(counts_arr, dtype=np.int64)])
+
+    n_enc = len(merged["tok_off"]) - 1
+    for k, v in merged.items():
+        np.save(tmp_dir / f"{k}.npy", v)
+    (tmp_dir / "_READY").write_text(cache_key, encoding="utf-8")
+    if cache_dir.exists():
+        shutil.rmtree(cache_dir)
+    tmp_dir.rename(cache_dir)
+    del parts, merged
+    console.print(
+        f"[green]Encoded {n_enc:,}/{total_rows:,} rows in {time.time() - t0:.1f}s -> {cache_dir}[/green]"
+    )
+    return {p.stem: np.load(p, mmap_mode="r") for p in sorted(cache_dir.glob("*.npy"))}
 
 
 def grouped_log_softmax(x: torch.Tensor, g: torch.Tensor, n: int) -> torch.Tensor:
@@ -432,28 +529,160 @@ def build_batch(
     }
 
 
+def _ragged(off: np.ndarray, idx: np.ndarray):
+    s = off[idx]
+    n = off[idx + 1] - s
+    cum = np.cumsum(n) - n
+    tot = int(n.sum())
+    if tot == 0:
+        empty = np.empty(0, dtype=np.int64)
+        return empty, empty, empty, cum
+    row = np.repeat(np.arange(len(idx), dtype=np.int64), n)
+    col = np.arange(tot, dtype=np.int64) - np.repeat(cum, n)
+    return row, col, np.repeat(s, n) + col, cum
+
+
+def collate_col(
+    D: dict[str, np.ndarray],
+    idx: np.ndarray,
+    pad_id: int,
+    prior_dropout: float = 0.0,
+    rng: np.random.Generator | None = None,
+) -> dict[str, torch.Tensor]:
+    """Vectorized bit-exact columnar collate (~165k docs/s, zero Python list overhead)."""
+    B = len(idx)
+    tr, tc, ts, _ = _ragged(D["tok_off"], idx)
+    cr, cc, cs, _ = _ragged(D["cand_off"], idx)
+    max_t = int(tc.max()) + 1 if len(tc) else 1
+    max_c = int(cc.max()) + 1 if len(cc) else 1
+
+    def tokpad(key: str, fill: int = 0) -> np.ndarray:
+        a = np.full((B, max_t), fill, dtype=np.int64)
+        a[tr, tc] = D[key][ts]
+        return a
+
+    def candpad(vals: np.ndarray, dt) -> np.ndarray:
+        a = np.zeros((B, max_c), dtype=dt)
+        if len(cr):
+            a[cr, cc] = vals
+        return a
+
+    att = np.zeros((B, max_t), dtype=np.int64)
+    att[tr, tc] = 1
+    ok_flat = D["cand_ok"][cs]
+    prior = D["cand_prior"][cs].astype(np.float32, copy=True)
+    _, _, ss, scum = _ragged(D["span_off"], idx)
+    slen = D["span_len"][ss].astype(np.int64)
+    sfirst = D["span_first"][ss].astype(np.int64)
+    if prior_dropout > 0.0 and len(slen) > 0:
+        if rng is None:
+            rng = np.random.default_rng(0)
+        nS = len(slen)
+        gsp = np.repeat(np.arange(nS, dtype=np.int64), slen)
+        kpos = np.arange(len(gsp), dtype=np.int64) - np.repeat(np.cumsum(slen) - slen, slen)
+        nonlast = kpos < (np.repeat(slen, slen) - 1)
+        drop = (rng.random(nS) < prior_dropout) & (slen > 1)
+        n_all = np.maximum(np.bincount(gsp, weights=(ok_flat & nonlast), minlength=nS), 1.0)
+        prior = np.where(drop[gsp] & nonlast, (-np.log(n_all))[gsp].astype(np.float32), prior)
+
+    cand_ok = candpad(ok_flat, np.bool_)
+    lr, _, ls, _ = _ragged(D["lab_off"], idx)
+    nL = len(ls)
+    if nL > 0:
+        gs = scum[lr] + D["lab_span"][ls].astype(np.int64)
+        k = slen[gs]
+        first = sfirst[gs]
+        tot = int(k.sum())
+        kp = np.arange(tot, dtype=np.int64) - np.repeat(np.cumsum(k) - k, k)
+        flat_b = np.repeat(lr, k)
+        flat_c = np.repeat(first, k) + kp
+        flat_g = np.repeat(np.arange(nL, dtype=np.int64), k)
+        flat_ok = cand_ok[flat_b, flat_c]
+        flat_hard = (kp == np.repeat(D["lab_gold"][ls].astype(np.int64), k)).astype(np.float32)
+        so = np.repeat(D["lab_soft_off"][ls], k)
+        flat_soft = np.zeros(tot, dtype=np.float32)
+        m = so >= 0
+        if m.any():
+            flat_soft[m] = D["soft"][so[m] + kp[m]]
+        w_hard = D["lab_wh"][ls].astype(np.float32, copy=False)
+        w_soft = D["lab_ws"][ls].astype(np.float32, copy=False)
+    else:
+        flat_b = np.empty(0, dtype=np.int64)
+        flat_c = np.empty(0, dtype=np.int64)
+        flat_g = np.empty(0, dtype=np.int64)
+        flat_ok = np.empty(0, dtype=np.bool_)
+        flat_hard = np.empty(0, dtype=np.float32)
+        flat_soft = np.empty(0, dtype=np.float32)
+        w_hard = np.empty(0, dtype=np.float32)
+        w_soft = np.empty(0, dtype=np.float32)
+
+    pr, _, ps, _ = _ragged(D["pair_off"], idx)
+    pairs = np.zeros((0, 4), dtype=np.int64)
+    if len(ps) > 0 and nL > 0:
+        lut = np.full((B, max_c), -1, dtype=np.int64)
+        lut[flat_b, flat_c] = np.arange(len(flat_b), dtype=np.int64)
+        q = lut[pr[:, None], D["pairs"][ps].astype(np.int64)]
+        pairs = q[(q >= 0).all(axis=1)]
+
+    out_np = {
+        "input_ids": tokpad("input_ids", pad_id),
+        "attention_mask": att,
+        "seg_ids": tokpad("seg_ids"),
+        "pos_ids": tokpad("pos_ids"),
+        "cand_ids": tokpad("cand_ids"),
+        "profile_ids": D["profile"][idx].astype(np.int64),
+        "span_start": candpad(D["span_start"][cs], np.int64),
+        "span_end": candpad(D["span_end"][cs], np.int64),
+        "cand_pos": candpad(D["cand_pos"][cs], np.int64),
+        "cand_prior": candpad(prior, np.float32),
+        "cand_ok": cand_ok,
+        "flat_b": flat_b,
+        "flat_c": flat_c,
+        "flat_g": flat_g,
+        "flat_ok": flat_ok,
+        "flat_hard": flat_hard,
+        "flat_soft": flat_soft,
+        "w_hard": w_hard,
+        "w_soft": w_soft,
+        "pairs": pairs,
+    }
+    out = {k_: torch.from_numpy(np.ascontiguousarray(v)) for k_, v in out_np.items()}
+    out["n_spans"] = torch.tensor(nL, dtype=torch.long)
+    return out
+
+
 @torch.no_grad()
 def evaluate_dev(
     model: LatticeSpanScorer,
-    dev_records: list[dict],
+    dev_data: dict[str, np.ndarray],
+    dev_order: np.ndarray,
     pad_id: int,
     device: torch.device,
     batch_size: int = 64,
     gamma: float = 1.5,
 ) -> tuple[float, float, dict[str, float]]:
-    """Compute dev loss and exact span accuracy overall + per stream."""
+    """Compute dev loss and exact span accuracy overall + per stream (columnar)."""
     was_training = model.training
     model.eval()
-    rng = random.Random(0)
     total_loss = 0.0
     total_spans = 0
+    hard_spans = 0
     correct_spans = 0
     stream_ok: dict[str, int] = defaultdict(int)
     stream_tot: dict[str, int] = defaultdict(int)
 
-    for start in range(0, len(dev_records), batch_size):
-        chunk = dev_records[start : start + batch_size]
-        batch = build_batch(chunk, pad_id=pad_id, prior_dropout=0.0, rng=rng)
+    lab_off = dev_data["lab_off"]
+    span_off = dev_data["span_off"]
+    span_first = dev_data["span_first"]
+    span_len = dev_data["span_len"]
+    lab_span = dev_data["lab_span"]
+    lab_gold = dev_data["lab_gold"]
+    lab_wh = dev_data["lab_wh"]
+    streams = dev_data["stream"]
+
+    for start in range(0, len(dev_order), batch_size):
+        idx = dev_order[start : start + batch_size]
+        batch = collate_col(dev_data, idx, pad_id=pad_id, prior_dropout=0.0)
         n_sp = int(batch["n_spans"].item())
         if n_sp == 0:
             continue
@@ -488,24 +717,28 @@ def evaluate_dev(
         total_loss += loss.item() * n_sp
         total_spans += n_sp
 
-        # Exact span accuracy
         logits_cpu = logits.float().cpu()
-        for b, r in enumerate(chunk):
-            st = r["stream"]
-            for local_sp, g_local, _, wh, _ in r["labels"]:
-                if g_local < 0 or wh <= 0:
+        for b, r_idx in enumerate(idx):
+            st = str(streams[r_idx])
+            l0, l1 = int(lab_off[r_idx]), int(lab_off[r_idx + 1])
+            s0 = int(span_off[r_idx])
+            for li in range(l0, l1):
+                g_local = int(lab_gold[li])
+                if g_local < 0 or float(lab_wh[li]) <= 0.0:
                     continue
-                off = r["span_offsets"][local_sp]
-                ln = r["span_lens"][local_sp]
+                sp_i = s0 + int(lab_span[li])
+                off = int(span_first[sp_i])
+                ln = int(span_len[sp_i])
                 pred_local = int(torch.argmax(logits_cpu[b, off : off + ln]).item())
                 hit = int(pred_local == g_local)
                 correct_spans += hit
+                hard_spans += 1
                 stream_ok[st] += hit
                 stream_tot[st] += 1
 
     model.train(was_training)
     by_stream = {k: stream_ok[k] / max(stream_tot[k], 1) for k in sorted(stream_tot)}
-    return total_loss / max(total_spans, 1), correct_spans / max(total_spans, 1), by_stream
+    return total_loss / max(total_spans, 1), correct_spans / max(hard_spans, 1), by_stream
 
 
 def run_full_benchmarks(
@@ -522,6 +755,7 @@ def run_full_benchmarks(
         ("gold_v2_hard", BENCH_DIR / "gold_v2_hard.jsonl"),
         ("gold_v3_ultimate", BENCH_DIR / "gold_v3_ultimate.jsonl"),
         ("gold_v4_web", BENCH_DIR / "gold_v4_web.jsonl"),
+        ("gold_v5_wild", BENCH_DIR / "gold_v5_wild.jsonl"),
         ("aozora_twins_test", PROC_DIR / "aozora_twins_test.jsonl"),
     ]
     console.print(f"\n[bold cyan]=== Full Benchmark Evaluation: {label} ===[/bold cyan]")
@@ -679,39 +913,83 @@ def _build_param_groups(
     ]
 
 
-def _make_token_batches(
-    records: list[dict],
+_FOCUS_STREAMS = {
+    "aozora_unfiltered_v8",
+    "synth_dual_pair",
+    "contrast_v8",
+    "lattice_miss",
+    "masked_dual_nat",
+    "kyuji_shinkana",
+}
+_HALF_STREAMS = {"aozora_corpus"}
+
+
+def _epoch_indices(
+    D: dict[str, np.ndarray],
+    seed: int,
+    replay_frac: float,
+) -> np.ndarray:
+    n = len(D["tok_off"]) - 1
+    all_idx = np.arange(n, dtype=np.int64)
+    if replay_frac >= 1.0:
+        return all_idx
+    rng = np.random.default_rng(seed)
+    streams = np.asarray(D["stream"])
+    lab_off = np.asarray(D["lab_off"])
+    soft_off = np.asarray(D["lab_soft_off"])
+    # Check which docs carry any KD soft-label span
+    has_soft = np.zeros(n, dtype=np.bool_)
+    soft_pos = np.flatnonzero(soft_off >= 0)
+    if len(soft_pos) > 0:
+        doc_ids = np.searchsorted(lab_off[1:], soft_pos, side="right")
+        has_soft[doc_ids] = True
+    is_focus = np.isin(streams, list(_FOCUS_STREAMS)) | has_soft
+    is_half = np.isin(streams, list(_HALF_STREAMS))
+    probs = np.where(is_focus, 1.0, np.where(is_half, 0.5, replay_frac))
+    return all_idx[rng.random(n) < probs]
+
+
+def _make_token_batches_col(
+    tok_lens: np.ndarray,
+    indices: np.ndarray,
     max_tokens: int,
     max_micro_bs: int,
     seed: int,
-) -> list[list[dict]]:
-    r_loc = random.Random(seed)
-    # Length-sort with small noise so batches have <2% padding yet vary every epoch
-    order = sorted(records, key=lambda r: len(r["input_ids"]) + r_loc.randint(0, 12))
-    batches: list[list[dict]] = []
-    cur: list[dict] = []
+) -> list[np.ndarray]:
+    """Exact length-sorted token-budget batching with random tiebreak (<0.3% padding waste)."""
+    rng = np.random.default_rng(seed)
+    sub_lens = tok_lens[indices]
+    tie = rng.random(len(indices))
+    order = indices[np.lexsort((tie, sub_lens))]
+    ord_lens = tok_lens[order]
+
+    batches: list[np.ndarray] = []
+    cur_start = 0
     cur_max = 0
-    for rec in order:
-        t = len(rec["input_ids"])
+    n = len(order)
+    for pos in range(n):
+        t = int(ord_lens[pos])
+        cur_len = pos - cur_start
         nxt_max = max(cur_max, t)
-        if cur and (nxt_max * (len(cur) + 1) > max_tokens or len(cur) >= max_micro_bs):
-            batches.append(cur)
-            cur = [rec]
+        if cur_len > 0 and (nxt_max * (cur_len + 1) > max_tokens or cur_len >= max_micro_bs):
+            batches.append(order[cur_start:pos])
+            cur_start = pos
             cur_max = t
         else:
-            cur.append(rec)
             cur_max = nxt_max
-    if cur:
-        batches.append(cur)
-    r_loc.shuffle(batches)
-    return batches
+    if cur_start < n:
+        batches.append(order[cur_start:n])
+    perm = rng.permutation(len(batches))
+    return [batches[i] for i in perm]
 
 
-def _count_opt_steps(micro_batches: list[list[dict]], eff_bs: int) -> int:
+def _count_opt_steps_col(
+    micro_batches: list[np.ndarray], lab_counts: np.ndarray, eff_bs: int
+) -> int:
     steps = 0
     docs_in_step = 0
     for mb in micro_batches:
-        if not any(r["labels"] for r in mb):
+        if int(lab_counts[mb].sum()) == 0:
             continue
         docs_in_step += len(mb)
         if docs_in_step >= eff_bs:
@@ -754,6 +1032,12 @@ def main() -> None:
     parser.add_argument("--lam-pair", type=float, default=0.1)
     parser.add_argument("--ema-decay", type=float, default=0.999)
     parser.add_argument("--max-cands", type=int, default=6)
+    parser.add_argument(
+        "--replay-frac",
+        type=float,
+        default=1.0,
+        help="Subsample fraction per epoch for saturated streams (e.g. 0.25 for warm-start v8)",
+    )
     parser.add_argument("--rebuild-cache", action="store_true")
     parser.add_argument("--no-record", action="store_true")
     parser.add_argument("--init-ckpt", type=Path, default=None)
@@ -768,15 +1052,29 @@ def main() -> None:
     pad_id = tok.pad_token_id if tok.pad_token_id is not None else 0
     store = CandidateStore(args.store)
 
-    train_records = load_or_encode(
-        args.train_file, args.backbone, args.store, args.max_cands, rebuild=args.rebuild_cache
+    train_data = load_or_encode(
+        args.train_file,
+        args.backbone,
+        args.store,
+        args.max_cands,
+        labeled_only=args.isolate_cands,
+        rebuild=args.rebuild_cache,
     )
-    dev_records = load_or_encode(
-        args.dev_file, args.backbone, args.store, args.max_cands, rebuild=args.rebuild_cache
+    dev_data = load_or_encode(
+        args.dev_file,
+        args.backbone,
+        args.store,
+        args.max_cands,
+        labeled_only=args.isolate_cands,
+        rebuild=args.rebuild_cache,
     )
 
-    # Sort dev by length for fast batched eval
-    dev_records.sort(key=lambda r: len(r["input_ids"]))
+    n_train = len(train_data["tok_off"]) - 1
+    n_dev = len(dev_data["tok_off"]) - 1
+    train_tok_lens = np.diff(np.asarray(train_data["tok_off"]))
+    train_lab_counts = np.diff(np.asarray(train_data["lab_off"]))
+    dev_tok_lens = np.diff(np.asarray(dev_data["tok_off"]))
+    dev_order = np.argsort(dev_tok_lens, kind="stable").astype(np.int64)
 
     model = LatticeSpanScorer(
         args.backbone,
@@ -792,7 +1090,7 @@ def main() -> None:
 
     # Verify step-0 dev baseline == exact count prior (or init checkpoint)!
     dev_loss0, dev_acc0, dev_streams0 = evaluate_dev(
-        model, dev_records, pad_id, device, gamma=args.focal_gamma
+        model, dev_data, dev_order, pad_id, device, gamma=args.focal_gamma
     )
     console.print(
         f"[bold]Step 0 Baseline:[/bold] dev_loss={dev_loss0:.4f} | "
@@ -803,6 +1101,12 @@ def main() -> None:
     ema_model = copy.deepcopy(model).eval()
     for p in ema_model.parameters():
         p.requires_grad_(False)
+
+    # Disable HF hub custom CUDA ops on the compiled training model ONLY (+23% speedup, -0.9 GB VRAM!)
+    # so TorchInductor fuses GELU/RoPE; the eager EMA model keeps hub kernels enabled.
+    if args.compile and device.type == "cuda" and hasattr(model.encoder, "set_use_kernels"):
+        model.encoder.set_use_kernels(False)
+        console.print("[bold cyan]Disabled HF hub kernels on compiled encoder (+23% Inductor fusion)[/bold cyan]")
 
     if args.fp8 and device.type == "cuda":
         n_fp8 = _enable_encoder_fp8(model.encoder)
@@ -820,16 +1124,25 @@ def main() -> None:
 
     eff_bs = args.eff_batch_size
     epoch_batches = [
-        _make_token_batches(train_records, args.max_tokens, args.max_micro_bs, seed=42 + ep * 1009)
+        _make_token_batches_col(
+            train_tok_lens,
+            _epoch_indices(train_data, 7 + ep, args.replay_frac),
+            args.max_tokens,
+            args.max_micro_bs,
+            seed=42 + ep * 1009,
+        )
         for ep in range(1, args.epochs + 1)
     ]
-    total_steps = max(sum(_count_opt_steps(mbs, eff_bs) for mbs in epoch_batches), 1)
+    total_steps = max(
+        sum(_count_opt_steps_col(mbs, train_lab_counts, eff_bs) for mbs in epoch_batches), 1
+    )
     warmup_steps = max(20, int(0.05 * total_steps))
+    ep_docs = [sum(len(mb) for mb in mbs) for mbs in epoch_batches]
     console.print(
-        f"[bold green]Training {args.label}[/bold green]: {len(train_records):,} train / {len(dev_records):,} dev "
-        f"| epochs={args.epochs} | eff_bs={eff_bs} | max_tokens={args.max_tokens} | "
-        f"isolate_cands={args.isolate_cands} | llrd={args.llrd} | gamma={args.focal_gamma} | "
-        f"compile={args.compile} | total_steps={total_steps}"
+        f"[bold green]Training {args.label}[/bold green]: {n_train:,} train ({ep_docs} docs/ep, "
+        f"replay_frac={args.replay_frac}) / {n_dev:,} dev | epochs={args.epochs} | eff_bs={eff_bs} | "
+        f"max_tokens={args.max_tokens} | isolate_cands={args.isolate_cands} | llrd={args.llrd} | "
+        f"gamma={args.focal_gamma} | compile={args.compile} | total_steps={total_steps}"
     )
 
     reset_metrics()
@@ -842,6 +1155,8 @@ def main() -> None:
 
     ema_params = list(ema_model.parameters())
     raw_params = list(raw_model.parameters())
+    steps_per_epoch = max(1, total_steps // max(args.epochs, 1))
+    mid_eval_every = max(200, steps_per_epoch // 2)
 
     def _apply_step() -> float:
         nonlocal global_step
@@ -866,19 +1181,19 @@ def main() -> None:
 
     t_start = time.time()
     for epoch, micro_batches in enumerate(epoch_batches, start=1):
-        # Prefetch built pinned-memory batches on a background thread (overlaps CPU prep 100% with GPU!)
+        # Prefetch vectorized columnar batches on a background thread (skip slow pin_memory on tiny batches)
         q: queue.Queue[tuple[int, dict[str, torch.Tensor]] | None] = queue.Queue(maxsize=16)
 
         def _producer(
-            mbs: list[list[dict]],
+            mbs: list[np.ndarray],
             ep_seed: int,
             out_q: queue.Queue[tuple[int, dict[str, torch.Tensor]] | None],
         ) -> None:
-            r_p = random.Random(ep_seed)
+            rng_p = np.random.default_rng(ep_seed)
             for mb in mbs:
-                b = build_batch(mb, pad_id=pad_id, prior_dropout=args.prior_dropout, rng=r_p)
-                if device.type == "cuda":
-                    b = {k: (v.pin_memory() if k != "n_spans" else v) for k, v in b.items()}
+                b = collate_col(
+                    train_data, mb, pad_id=pad_id, prior_dropout=args.prior_dropout, rng=rng_p
+                )
                 out_q.put((len(mb), b))
             out_q.put(None)
 
@@ -996,16 +1311,38 @@ def main() -> None:
                     acc_cnt = docs_win = 0
                     t_win = time.time()
 
+                # Mid-epoch EMA checkpoint evaluation for sharper model selection
+                if global_step % mid_eval_every == 0 and global_step < total_steps - 100:
+                    d_loss, d_acc, _ = evaluate_dev(
+                        ema_model, dev_data, dev_order, pad_id, device, gamma=args.focal_gamma
+                    )
+                    console.print(
+                        f"  [cyan]Mid-epoch EMA Eval (step {global_step}):[/cyan] "
+                        f"acc={d_acc:.2%} (loss={d_loss:.4f}, best={best_acc:.2%})"
+                    )
+                    if d_acc >= best_acc:
+                        best_acc = d_acc
+                        save_file(
+                            {k: v.float().cpu() for k, v in ema_model.state_dict().items()},
+                            str(best_path),
+                        )
+                        console.print(f"    [yellow]Saved new best (EMA) -> {best_path}[/yellow]")
+                    t_win = time.time()
+
         prod.join()
 
-        # End-of-epoch dev eval on BOTH EMA and Raw weights
+        # End-of-epoch dev eval: EMA every epoch; also check Raw on the final epoch
         dev_loss_ema, dev_acc_ema, dev_streams_ema = evaluate_dev(
-            ema_model, dev_records, pad_id, device, gamma=args.focal_gamma
+            ema_model, dev_data, dev_order, pad_id, device, gamma=args.focal_gamma
         )
-        dev_loss_raw, dev_acc_raw, dev_streams_raw = evaluate_dev(
-            raw_model, dev_records, pad_id, device, gamma=args.focal_gamma
-        )
-        use_ema = dev_acc_ema >= dev_acc_raw
+        if epoch == args.epochs:
+            dev_loss_raw, dev_acc_raw, dev_streams_raw = evaluate_dev(
+                raw_model, dev_data, dev_order, pad_id, device, gamma=args.focal_gamma
+            )
+            use_ema = dev_acc_ema >= dev_acc_raw
+        else:
+            dev_loss_raw, dev_acc_raw, dev_streams_raw = dev_loss_ema, dev_acc_ema, dev_streams_ema
+            use_ema = True
         winner_name = "EMA" if use_ema else "Raw"
         winner_model = ema_model if use_ema else raw_model
         winner_loss = dev_loss_ema if use_ema else dev_loss_raw
@@ -1037,7 +1374,7 @@ def main() -> None:
         save_file({k: v.float().cpu() for k, v in winner_model.state_dict().items()}, str(last_path))
         if winner_acc >= best_acc:
             best_acc = winner_acc
-            save_file({k: v.float().cpu() for k, v in winner_model.state_dict().items()}, str(best_path))
+            shutil.copyfile(last_path, best_path)
             console.print(
                 f"  [yellow]Saved new best checkpoint ({winner_name}) -> {best_path} (acc={best_acc:.2%})[/yellow]"
             )

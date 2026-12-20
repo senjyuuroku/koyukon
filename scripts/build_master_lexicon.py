@@ -277,7 +277,61 @@ def build_lexicon_sqlite() -> None:
                     surf_rows.append((ms, old_s, old_r, "nikkoku2"))
                     n_old_surf += 1
 
-    # 2. Add un-elided entries from daijirin4_rekishi.jsonl (gap-fill for modern compounds)
+    # 2. Add un-elided AND phonetically-verified em-dash-expanded entries from daijirin4_rekishi.jsonl
+    _small_y = str.maketrans("ゃゅょぁぃぅぇぉっゎ", "やゆよあいうえおつわ")
+    _hira_only = re.compile(r"^[ぁ-んー]+$")
+    _a_to_o = str.maketrans("あかさたなはまやらわがざだばぱ", "おこそとのほもよろをごぞどぼぽ")
+    _e_to_i = str.maketrans("えけせてねへめれげぜでべぺ", "いきしちにひみりぎじじびぴ")
+    _ha_to_wa = str.maketrans("はひふへほ", "わいうえお")
+    _i_fu_re = re.compile(r"([いきしちにひみりぎじびぴ])ふ")
+    _a_uf_re = re.compile(r"([あかさたなはまやらわがざだばぱ])[うふ]")
+    _e_uf_re = re.compile(r"([えけせてねへめれげぜでべぺ])[うふ]")
+
+    def _pnorm(s: str, is_hist: bool, is_suffix: bool = False) -> str:
+        s = s.translate(_small_y)
+        if is_hist:
+            s = s.replace("くわ", "か").replace("ぐわ", "が").replace("くゎ", "か").replace("ぐゎ", "が")
+            s = s.replace("ゐ", "い").replace("ゑ", "え").replace("を", "お")
+            s = s.replace("ぢ", "じ").replace("づ", "ず")
+            s = _i_fu_re.sub(r"\1ゆう", s)
+            s = _a_uf_re.sub(lambda m: m.group(1).translate(_a_to_o) + "う", s)
+            s = _e_uf_re.sub(lambda m: m.group(1).translate(_e_to_i) + "よう", s)
+            s = s.replace("おほ", "おお").replace("とほ", "とお").replace("こほ", "こお").replace("ほほ", "ほお")
+            if is_suffix:
+                s = s.translate(_ha_to_wa)
+            elif len(s) > 1:
+                s = s[0] + s[1:].translate(_ha_to_wa)
+        else:
+            s = s.replace("ぢ", "じ").replace("づ", "ず")
+        return s
+
+    def _expand_dash(mod_raw: str, rek_raw: str) -> tuple[str, str] | None:
+        mod_c = mod_raw.replace("◦", "").replace("・", "")
+        rek_c = rek_raw.replace("◦", "").replace("・", "")
+        if not mod_c or not rek_c or not _hira_only.match(mod_c):
+            return None
+        if "—" not in rek_c:
+            return (mod_c, rek_c) if mod_c != rek_c else None
+        parts = rek_c.split("—")
+        if len(parts) == 2:
+            pre, suf = parts
+            if pre and not suf:
+                p_norm = _pnorm(pre, True, is_suffix=False)
+                for k in range(max(1, len(pre) - 2), min(len(mod_c), len(pre) + 3)):
+                    if _pnorm(mod_c[:k], False) == p_norm:
+                        cand = pre + mod_c[k:]
+                        return (mod_c, cand) if cand != mod_c else None
+            elif suf and not pre:
+                # Check both non-initial (suffix) and word-initial (e.g. —しほ) phonetic match
+                s_norm_suf = _pnorm(suf, True, is_suffix=True)
+                s_norm_ini = _pnorm(suf, True, is_suffix=False)
+                for k in range(max(1, len(suf) - 2), min(len(mod_c), len(suf) + 3)):
+                    tail_n = _pnorm(mod_c[len(mod_c) - k :], False)
+                    if tail_n in (s_norm_suf, s_norm_ini):
+                        cand = mod_c[: len(mod_c) - k] + suf
+                        return (mod_c, cand) if cand != mod_c else None
+        return None
+
     n_djr = 0
     if DAIJIRIN_JSONL.exists():
         with DAIJIRIN_JSONL.open("r", encoding="utf-8") as f:
@@ -285,15 +339,15 @@ def build_lexicon_sqlite() -> None:
                 row = json.loads(line)
                 mod = row.get("modern_kana", "")
                 rek = row.get("rekishi_kana", "")
-                if not mod or not rek or "—" in rek or mod == rek:
+                exp = _expand_dash(mod, rek)
+                if exp is None:
                     continue
-                # Convert daijirin4 pre-war large yoon in rekishi? Wait: keep canonical small where known,
-                # skip if already covered by nikkoku2
+                mod_c, rek_c = exp
                 hws = "・".join(row.get("hyokis", []))
-                tup = (mod, rek, hws)
+                tup = (mod_c, rek_c, hws)
                 if tup not in seen_kana:
                     seen_kana.add(tup)
-                    kana_rows.append((mod, rek, hws, "daijirin4"))
+                    kana_rows.append((mod_c, rek_c, hws, "daijirin4"))
                     n_djr += 1
 
     cur.executemany("INSERT OR IGNORE INTO kana_map VALUES (?, ?, ?, ?)", kana_rows)

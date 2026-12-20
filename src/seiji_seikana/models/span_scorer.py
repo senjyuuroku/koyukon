@@ -145,6 +145,7 @@ def encode(
     max_cands: int = 6,
     max_len: int = 768,
     force_forms: dict[int, str] | None = None,
+    only_spans: set[int] | None = None,
 ) -> Encoded:
     """Encode a sentence + its ambiguous lattice spans + glossed candidates in one pass."""
     amb: list[tuple[int, int, int, LatticeSpan]] = []
@@ -205,6 +206,8 @@ def encode(
 
     tok_id = _register_tok(tok)
     for i, (_, _, sp_idx, s) in enumerate(amb, start=1):
+        if only_spans is not None and (i - 1) not in only_spans:
+            continue
         real = store.candidates(s, profile)
         non_null = sorted(real[:-1], key=lambda c: (not c.allowed, -c.log_prior))
         chosen = non_null[:max_cands]
