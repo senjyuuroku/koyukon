@@ -31,17 +31,19 @@
 
 ## Evaluation & Speed
 
+**古猶今** runs immediately out of the box in **Symbolic Mode** (pure GitHub repo, zero model downloads needed), and scales to **Full Hybrid Mode** when the optional ONNX/PyTorch model pack + lexicon databases are present.
+
 ### Accuracy & Latency (1,391 Sentences Across 6 Suites)
 
-| Dataset | Exact Match | Char Accuracy | CPU Hybrid (Batch) | GPU Turbo (BF16) |
+| Dataset | Symbolic Only (GitHub) | Full Hybrid (CPU / GPU) | CPU Hybrid (Batch) | GPU Turbo (BF16) |
 |---|---:|---:|---:|---:|
-| **`gold_v1`** (89 core tests) | **100.00% (89/89)** | 100.00% | 13.5 ms/sent | — |
-| **`gold_v2_hard`** (36 tricky homographs) | **100.00% (36/36)** | 100.00% | 21.3 ms/sent | 2.16 ms/sent |
-| **`gold_v3_ultimate`** (50 hard edge cases) | **100.00% (50/50)** | 100.00% | 14.2 ms/sent | 1.33 ms/sent |
-| **`gold_v4_web`** (100 unseen modern web) | **98.00% (98/100)** | 99.82% | 24.6 ms/sent | **1.97 ms/sent** |
-| **`gold_v5_wild`** (100 unseen SNS/news/wild) | **96.00% (96/100)** | 99.80% | 26.7 ms/sent | **2.18 ms/sent** |
-| **`aozora_twins_test`** (1,016 unseen Aozora books) | **99.51% (1,011/1,016)** | 99.99% | 12.7 ms/sent | **1.15 ms/sent** |
-| **Total** | **99.21% (1,380/1,391)** | — | **17/17 profiles** | **100% CPU parity** |
+| **`gold_v1`** (89 core tests) | 93.26% (83/89) | **100.00% (89/89)** | 13.5 ms/sent | — |
+| **`gold_v2_hard`** (36 tricky homographs) | 66.67% (24/36) | **100.00% (36/36)** | 21.3 ms/sent | 2.16 ms/sent |
+| **`gold_v3_ultimate`** (50 hard edge cases) | 68.00% (34/50) | **100.00% (50/50)** | 14.2 ms/sent | 1.33 ms/sent |
+| **`gold_v4_web`** (100 unseen modern web) | 81.00% (81/100) | **98.00% (98/100)** | 24.6 ms/sent | **1.97 ms/sent** |
+| **`gold_v5_wild`** (100 unseen SNS/news/wild) | 81.00% (81/100) | **96.00% (96/100)** | 26.7 ms/sent | **2.18 ms/sent** |
+| **`aozora_twins_test`** (1,016 unseen Aozora books) | 95.87% (974/1,016) | **99.51% (1,011/1,016)** | 12.7 ms/sent | **1.15 ms/sent** |
+| **Total** | **91.80% (1,277/1,391)** | **99.21% (1,380/1,391)** | **17/17 profiles** | **100% CPU parity** |
 
 ### Full-Novel Speed — 夏目漱石『こころ』 (1,346 Paragraphs · 160,546 Chars)
 
@@ -74,7 +76,7 @@
 └── docs/ARCHITECTURE.md   # System design & neuro-symbolic overview
 ```
 
-> **Note on Weights & Dictionaries:** Trained ONNX/PyTorch checkpoints (>100 MB each) and locally built dictionary SQLite stores derived from copyrighted MDX dictionaries / Aozora EPUBs are excluded via `.gitignore`. All data-building, distillation, training, and ONNX export scripts are included in `scripts/`.
+> **Out of the box vs. Model Pack:** Without any extra downloads, cloning this repo gives you **Symbolic Mode** (morphological rules, verb/yotsugana conjugations, curated 1→N kanji compounds, 470+ 交ぜ書き rules, meta-linguistic shinjitai guard, WebUI, EPUB converter, and browser extension). To enable full neural context disambiguation (**Full Hybrid Mode**), extract the model & lexicon pack (`checkpoints/onnx/` + `data/processed/`) into the repo root, or regenerate them locally using the scripts in `scripts/`.
 
 ---
 
@@ -83,10 +85,12 @@
 ### 1. Install & Run Tests
 
 ```bash
-uv sync --extra dev --extra nlp
+uv sync --extra dev --extra nlp --extra lexicon
 uv run pytest -q
 node extension/test_stitching.mjs
 ```
+
+*(Optional: if you have the `koyukon-v7-models.zip` pack, unzip it in the repository root before starting the server to enable neural disambiguation.)*
 
 ### 2. Run the WebUI & API Server
 
