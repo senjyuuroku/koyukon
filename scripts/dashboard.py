@@ -458,6 +458,18 @@ def handle_convert_segments_payload(data: dict[str, Any]) -> dict[str, Any]:
 MAX_EPUB_BYTES = 64 * 1024 * 1024
 
 
+class _PriorFallbackConverter:
+    """Rules-only fallback converter for EPUB conversion when ONNX weights are absent."""
+
+    def convert_segmented_batch(
+        self, groups: list[list[str]], profile: OrthographyProfile
+    ) -> list[list[str]]:
+        out: list[list[str]] = []
+        for segs in groups:
+            out.append([convert_with_prior(s, profile) if s.strip() else s for s in segs])
+        return out
+
+
 def handle_convert_epub_payload(
     raw_bytes: bytes, params: dict[str, Any]
 ) -> tuple[bytes, dict[str, str]]:
@@ -465,9 +477,7 @@ def handle_convert_epub_payload(
     if not raw_bytes:
         raise ValueError("Empty EPUB payload")
     profile = _parse_profile(params, default_sokuon="large", default_mazegaki="off")
-    conv = get_hybrid_converter()
-    if conv is None:
-        raise RuntimeError("Hybrid converter is not available")
+    conv = get_hybrid_converter() or _PriorFallbackConverter()
     with _CONVERT_EXEC_LOCK:
         res = convert_epub_bytes(raw_bytes, conv, profile)
     orig_name = str(params.get("filename") or "book.epub")

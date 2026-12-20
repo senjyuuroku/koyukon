@@ -33,6 +33,7 @@ wandb/
 *.zst
 *.mdx
 *.epub
+*.zip
 
 # OS / IDE
 .DS_Store

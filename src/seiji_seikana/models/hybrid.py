@@ -133,9 +133,20 @@ class HybridSeijiConverter:
             if risk_threshold is not None
             else float(meta.get("risk_threshold", 0.25))
         )
-        onnx_path = Path(meta.get("onnx_int8", self.onnx_dir / "scorer.int8.onnx"))
-        if not onnx_path.exists():
-            onnx_path = self.onnx_dir / "scorer.int8.onnx"
+        def _res_onnx(raw_p: str | None) -> Path | None:
+            if not raw_p:
+                return None
+            p = Path(raw_p)
+            if p.exists():
+                return p
+            if not p.is_absolute():
+                rp = REPO_ROOT / p
+                if rp.exists():
+                    return rp
+            local = self.onnx_dir / p.name
+            return local if local.exists() else None
+
+        onnx_path = _res_onnx(meta.get("onnx_int8")) or (self.onnx_dir / "scorer.int8.onnx")
         if not onnx_path.exists():
             raise FileNotFoundError(f"ONNX INT8 scorer not found at {onnx_path}")
         self._onnx_path = onnx_path
@@ -144,8 +155,8 @@ class HybridSeijiConverter:
         self.pad_id = self.tok.pad_token_id if self.tok.pad_token_id is not None else 0
         resolved_store = Path(store_path)
         if resolved_store == DEFAULT_CANDIDATE_STORE and meta.get("candidate_store"):
-            meta_store = Path(meta["candidate_store"])
-            if meta_store.exists():
+            meta_store = _resolve_repo_path(meta["candidate_store"])
+            if meta_store is not None:
                 resolved_store = meta_store
         self.store = CandidateStore(resolved_store)
         self.llm_fallback = llm_fallback
@@ -173,10 +184,10 @@ class HybridSeijiConverter:
             meta.get("dup_surface_risk_threshold", DEFAULT_DUP_SURFACE_RISK_THRESHOLD)
         )
         self.ensemble_fast_weight = float(meta.get("ensemble_fast_weight", 0.20))
-        fast_path_str = meta.get("fast_onnx_int8")
-        if fast_path_str and Path(fast_path_str).exists():
+        fast_path = _res_onnx(meta.get("fast_onnx_int8"))
+        if fast_path is not None:
             self.fast_sess = ort.InferenceSession(
-                fast_path_str, self._make_ort_opts(), providers=["CPUExecutionProvider"]
+                str(fast_path), self._make_ort_opts(), providers=["CPUExecutionProvider"]
             )
 
         # Specialist ensemble configs: list of (onnx_path, temperature, weight) tuples
@@ -184,18 +195,18 @@ class HybridSeijiConverter:
         spec_cfg = meta.get("specialists")
         if isinstance(spec_cfg, list) and spec_cfg:
             for item in spec_cfg:
-                sp = Path(item["onnx_int8"])
-                if not sp.exists():
+                sp = _res_onnx(item.get("onnx_int8"))
+                if sp is None:
                     continue
                 self._specialist_configs.append(
                     (sp, float(item.get("temperature", 1.0)), float(item.get("weight", 1.0)))
                 )
         if not self._specialist_configs:
             self._specialist_configs.append((self._onnx_path, self.temperature, 1.0))
-            second_path_str = meta.get("second_onnx_int8")
-            if second_path_str and Path(second_path_str).exists():
+            second_path = _res_onnx(meta.get("second_onnx_int8"))
+            if second_path is not None:
                 self._specialist_configs.append(
-                    (Path(second_path_str), float(meta.get("second_temperature", 1.1)), 1.0)
+                    (second_path, float(meta.get("second_temperature", 1.1)), 1.0)
                 )
 
         self.sess: ort.InferenceSession | None = None
