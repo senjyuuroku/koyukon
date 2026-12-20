@@ -297,6 +297,8 @@ COMPOUND_1TON_MAP: dict[str, str] = {
     "岳母": "岳母",
     "岳飛": "岳飛",
     "岳陽": "岳陽",
+    "山岳": "山嶽",
+    "五岳": "五嶽",
     "広範囲": "廣範圍",
     "予知能力": "豫知能力",
     "遊園地": "遊園地",
@@ -913,6 +915,7 @@ UNAMBIGUOUS_KANA_LEMMAS: dict[str, str] = {
     "もうける": "まうける",
     "おおいかぶさる": "おほひかぶさる",
     "おおいかぶせる": "おほひかぶせる",
+    "さえぎる": "さへぎる",
 }
 
 
@@ -1032,6 +1035,15 @@ def _classical_span(tok, next_tok) -> LatticeSpan | None:
         return span("identity", "しかし")
     if p0 == "代名詞" and s == "なんじ":
         return span("nanji_bungo", "なんぢ")
+    if p0 == "副詞" and s == "ひとえに":
+        return span("adv_hitohe", "ひとへに")
+    if s == "一そう":
+        return span("issou_homograph", "一そう", "一さう")
+    if p0 == "副詞" and s in ("宜しゅう", "よろしゅう"):
+        return span("adj_uonbin", s[:-3] + "しう")
+    if p0 == "動詞" and lem in ("酬う", "報う", "酬いる", "報いる") and s.startswith(("酬い", "報い")):
+        # ヤ行上二段 報ゆ/酬ゆ -> historical 報い/酬い (NEVER 報ひ/酬ひ; Sudachi mis-tags as 五段-ワア行)
+        return span("verb_muku_ya", K(s))
     if s == "がよい":
         return span("identity", "がよい")
     if (p0 == "動詞" and lem == "はいる" and s.startswith("はい")) or (
@@ -1113,12 +1125,22 @@ def _classical_span(tok, next_tok) -> LatticeSpan | None:
             if cf.startswith("意志") and suf_w == "そう":
                 suf_w = "さう"
             return span("verb_ha_wasu", K(pre_w + "は" + suf_w))
-    # Classical 文語下二段-ハ行 (考うる->考ふる, 与うる->與ふる, 堪うる->堪ふる, 伝うる->傳ふる, 答うる->答ふる...)
-    if p0 == "動詞" and ct == "文語下二段-ハ行":
-        for _end_m, _end_h in (("うれ", "ふれ"), ("うる", "ふる"), ("えよ", "へよ"), ("う", "ふ"), ("え", "へ")):
+    # Classical 文語下二段-ハ行 & 文語上二段-ハ行 (考うる->考ふる, 与うる->與ふる, 堪うる->堪ふる, 憂うる->憂ふる, 恋うる->戀ふる...)
+    if p0 == "動詞" and ct in ("文語下二段-ハ行", "文語上二段-ハ行"):
+        for _end_m, _end_h in (
+            ("うれ", "ふれ"),
+            ("うる", "ふる"),
+            ("えよ", "へよ"),
+            ("いよ", "ひよ"),
+            ("う", "ふ"),
+            ("え", "へ"),
+            ("い", "ひ"),
+        ):
             if s.endswith(_end_m):
-                return span("bungo_ha_shimo2", K(_okuri(s[: -len(_end_m)]) + _end_h))
-    # Classical 文語下二段-ダ行 出づる (出ずる->出づる, 出ずれ->出づれ)
+                return span("bungo_ha_nidan", K(_okuri(s[: -len(_end_m)]) + _end_h))
+    # Classical 文語上二段-ダ行 / 文語下二段-ダ行 (愧ず->愧づ, 恥ず->恥づ, 怖ず->怖づ, 出ずる->出づる, 撫ず->撫づ)
+    if p0 == "動詞" and ct in ("文語上二段-ダ行", "文語下二段-ダ行") and ("ず" in s or "じ" in s):
+        return span("bungo_da_nidan", K(s.replace("ず", "づ").replace("じ", "ぢ")))
     if s in ("出ずる", "出ずれ"):
         return span("bungo_da_shimo2", "出づ" + s[2:])
     # Unambiguous literary kana prefixes/stems (ちいさき->ちひさき, よみがえらす->よみがへらす)
@@ -1283,7 +1305,7 @@ def _classical_span(tok, next_tok) -> LatticeSpan | None:
     ):
         if out.endswith(_suf_m) and _HAS_KANJI_RE.search(out[: -len(_suf_m)]):
             out = out[: -len(_suf_m)] + _suf_h
-            break
+            return span("suffix_hist_noun", K(out))
     if s == "向い":
         return span("deverbal_noun", "向ひ", "向い")
     if s == "臭い" and p0 == "名詞" and tok.reading_form() == "ニオイ":
@@ -1322,6 +1344,12 @@ def _pair_span(ms, i: int, profile: OrthographyProfile, kmap: dict[str, str]) ->
         and nxt.surface() in ("と", "に", "の", "は", "が", "を", "から", "まで", "ごろ", "頃", "目", "間")
     ):
         return LatticeSpan("ようか", ("やうか",), "direct_kana_merged")
+    if (
+        pair == "とおか"
+        and i > 0
+        and ms[i - 1].surface() in ("と", "月", "は", "が", "に", "の", "から", "まで")
+    ):
+        return LatticeSpan("とおか", ("とをか",), "direct_kana_merged")
     if pair.endswith("いう") or not {pa, pb} & {"助詞", "動詞", "形容詞", "感動詞"}:
         return LatticeSpan(pair, (whole,), "direct_kana_merged")
     split = [
@@ -1456,6 +1484,32 @@ def _convert_token_to_span(
         return LatticeSpan(surf, (_convert_kanji_chars(surf).replace("恥ず", "恥づ"),), "hazu")
 
     # 3b. Closed-class rules; must run before the table lookups below
+    if (
+        pos0 == "接尾辞"
+        and surf == "よう"
+        and prev_tok is not None
+        and prev_tok.part_of_speech()[0] == "動詞"
+    ):
+        # Deverbal nominal suffix 〜よう (つけよう, 言いよう, やりよう = 様) -> always やう
+        return LatticeSpan("よう", ("やう",), "suffix_yau_nominal")
+    if (
+        surf == "向う"
+        and pos0 == "名詞"
+        and prev_tok is not None
+        and prev_tok.surface() in ("に", "へ")
+        and next_tok is not None
+        and next_tok.surface() in ("が", "と", "て", "ば", "から", "けれど", "けれども", "。", "、", "！", "？", "」")
+    ):
+        # Sudachi mis-tags verb 向ふ after に/へ as noun 向う (e.g. 机に向うが -> 机に向ふが)
+        return LatticeSpan("向う", ("向ふ",), "verb_mukafu_guard")
+    if (
+        surf in ("はいる", "はいっ", "はいら", "はいれ", "はいり")
+        and lemma == "はいる"
+        and prev_tok is not None
+        and prev_tok.surface() in ("に", "へ")
+    ):
+        # After に/へ, Sudachi often glues particle は + 居る (はゐる) into single verb はいる (入る)
+        return LatticeSpan(surf, ("はひ" + surf[2:], "はゐ" + surf[2:]), "ha_hiru_or_wiru")
     if (sp := _classical_span(tok, next_tok)) is not None:
         return _for_profile(sp, pos0, cform, profile)
 
@@ -2123,13 +2177,26 @@ def _build_lattice_chunk(
                 and (
                     s2_m in (
                         "たり", "たる", "さま", "立て", "出し", "掛け", "残し", "捨て", "放ち", "過ぎ", "付け", "つけ", "慣れ",
-                        "ける", "けり", "けれ", "たまふ", "たまへ", "たまひ", "たまう", "たまえ", "たまい", "ぬ", "つ", "つつ",
+                        "ける", "けり", "けれ", "たまふ", "たまへ", "たまひ", "たまう", "たまえ", "たまい", "ぬ", "つ", "つつ", "て",
                     )
                     or (s2_m == "よう" and i + 2 < n and morphemes[i + 2].surface() in ("も", "が", "は", "の"))
                 )
             ):
                 spans.append(LatticeSpan("いい", ("いひ",), "ihi_verb_split"))
                 i += 1
+                continue
+            if s1_m == "工合" and s2_m == "い":
+                spans.append(LatticeSpan("工合い", ("工合ひ",), "fixed_mixed_noun"))
+                i += 2
+                continue
+            if (
+                s1_m == "唄う"
+                and s2_m == "たい"
+                and i + 2 < n
+                and morphemes[i + 2].surface() in ("の", "が", "を", "に", "は", "だ", "です")
+            ):
+                spans.append(LatticeSpan("唄うたい", ("唄うたひ",), "utautahi_split"))
+                i += 2
                 continue
             if s1_m == "なん" and s2_m == "じら":
                 spans.append(LatticeSpan("なんじら", ("なんぢら",), "nanji_bungo"))
@@ -2216,11 +2283,11 @@ def _build_lattice_chunk(
                 spans.append(LatticeSpan("かい", ("かい",), "kaiyaru_guard"))
                 i += 1
                 continue
-            # 7) 教うべき / 堪うべからず / かぞうる (文語下二段-ハ行 split)
+            # 7) 教うべき / 堪うべからず / 憂うる / かぞうる (文語下二段-ハ行 split)
             if (
                 s2_m in ("うる", "うれ", "う")
                 and (
-                    s1_m[-1:] in "答与與伝傳加支耐堪教備具控迎整唱称稱捉捕譬携訴数數考抑押替換変變添構"
+                    s1_m[-1:] in "答与與伝傳加支耐堪教備具控迎整唱称稱捉捕譬携訴数數考抑押替換変變添構憂"
                     or s1_m == "かぞ"
                 )
                 and (s2_m != "う" or (i + 2 < n and morphemes[i + 2].surface().startswith("べ")))
@@ -2321,7 +2388,7 @@ def _build_lattice_chunk(
                     and (
                         p1_tuple[0] == "接頭辞"
                         or p1_tuple[1] == "固有名詞"
-                        or p2_tuple[0] == "接尾辞"
+                        or (p2_tuple[0] == "接尾辞" and not (p1_tuple[0] == "動詞" and s2 == "よう"))
                     )
                     and pair not in MODERN_IDENTITY_GUARD
                     and pair not in KANA_HOMOGRAPH_CANDIDATES

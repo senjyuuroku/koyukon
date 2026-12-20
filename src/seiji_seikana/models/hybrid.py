@@ -44,6 +44,23 @@ DEFAULT_BATCH_WORKERS = 6
 DEFAULT_DUP_SURFACE_RISK_THRESHOLD = 0.025
 
 
+def _has_shared_homophone_root(amb_sources: list[str]) -> bool:
+    """True when >= 2 ambiguous spans share a surface or 2-char hiragana homograph prefix
+    (e.g. `あい` / `あい染め` / `あいの手`, or repeated `しょうかい`), signaling high risk of
+    sibling-span context bleed on the fast 130M model.
+    """
+    if len(amb_sources) < 2:
+        return False
+    if len(amb_sources) != len(set(amb_sources)):
+        return True
+    kana_p2 = [
+        s[:2]
+        for s in amb_sources
+        if len(s) >= 2 and "\u3041" <= s[0] <= "\u3096" and "\u3041" <= s[1] <= "\u3096"
+    ]
+    return len(kana_p2) != len(set(kana_p2))
+
+
 @dataclass
 class _PendingItem:
     u_idx: int
@@ -729,7 +746,7 @@ class HybridSeijiConverter:
                             temperature=self.fast_temperature,
                         )
                         amb_sources = [p.spans[idx].source for idx in p.enc.amb_indices]
-                        has_dup_surface = len(amb_sources) != len(set(amb_sources))
+                        has_dup_surface = _has_shared_homophone_root(amb_sources)
                         should_escalate = (
                             (has_dup_surface and dec_fast.risk >= self.dup_surface_risk_threshold)
                             or dec_fast.null_won
@@ -839,7 +856,7 @@ class HybridSeijiConverter:
                         temperature=self.fast_temperature,
                     )
                     amb_sources = [p.spans[idx].source for idx in p.enc.amb_indices]
-                    has_dup_surface = len(amb_sources) != len(set(amb_sources))
+                    has_dup_surface = _has_shared_homophone_root(amb_sources)
                     should_escalate = (
                         (has_dup_surface and dec_fast.risk >= self.dup_surface_risk_threshold)
                         or dec_fast.null_won
