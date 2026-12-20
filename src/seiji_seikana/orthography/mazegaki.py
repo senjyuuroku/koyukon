@@ -75,7 +75,6 @@ MAZEGAKI_SEIIJI_MAP: dict[str, str] = {
     "投てき": "投擲",
     "かん詰": "罐詰",
     "だ落": "墮落",
-    "しん食": "浸蝕",
     "補てん": "補塡",
     "れん価": "廉價",
     "のう胞": "囊胞",
@@ -188,7 +187,6 @@ MAZEGAKI_SEIIJI_MAP: dict[str, str] = {
     "いっ脱": "逸脫",
     "おう歌": "謳歌",
     "おう吐": "嘔吐",
-    "かい滅": "潰滅",
     "かく乱": "攪亂",
     "かん口令": "箝口令",
     "きょ出": "醵出",
@@ -513,19 +511,34 @@ MAZEGAKI_SEIIJI_MAP: dict[str, str] = {
     "遁そう": "遁走",
 }
 
+# Context-ambiguous 交ぜ書き -> multiple authentic 正字 candidates for neural disambiguation.
+# First candidate is the safe symbolic default; the neural span scorer picks in context.
+MAZEGAKI_AMBIGUOUS_MAP: dict[str, tuple[str, ...]] = {
+    "しん食": ("浸蝕", "侵蝕"),  # 水・風による浸蝕 vs 病魔・権利の侵蝕
+    "せい算": ("精算", "清算"),  # 運賃・経費の精算 vs 会社・過去の清算
+    "よう解": ("溶解", "熔解"),  # 溶媒に溶かす溶解 vs 高熱で溶かす熔解
+    "かい滅": ("潰滅", "壞滅"),  # 敵軍・組織の潰滅 vs 災害・物理的壞滅
+}
+
 # Sorted longest-first for sub-compound matching inside single tokens (e.g. データ改ざん)
 _MAZEGAKI_KEYS_BY_LEN: tuple[str, ...] = tuple(
     sorted(MAZEGAKI_SEIIJI_MAP.keys(), key=len, reverse=True)
 )
-# Safe pre-tokenization regex for curated entries whose hiragana substring has >= 2 chars.
+# Safe pre-tokenization table for curated & ambiguous entries whose hiragana substring has >= 2 chars.
 # Pre-splitting these prevents Sudachi from gluing adjacent particles onto unknown mazegaki
-# (e.g. `これは鉄ついである` -> `鉄|ついで`, `これはわい談` -> `はわい|談`).
+# (e.g. `これは鉄ついである` -> `鉄|ついで`, `これはわい談` -> `はわい|談`, `波でしん食` -> `でし|ん|食`).
 # Single-hiragana entries (like `き損`, `り病`, `と殺`, `ら列`, `う回`) stay strictly on
 # Sudachi token boundaries in `match_mazegaki_stream` to guarantee 0 false positives.
 _PRETOKEN_KEYS: tuple[str, ...] = tuple(
-    k
-    for k in _MAZEGAKI_KEYS_BY_LEN
-    if sum(len(m.group(0)) for m in re.finditer(r"[ぁ-ん]+", k)) >= 2
+    sorted(
+        {
+            k
+            for k in (*MAZEGAKI_SEIIJI_MAP.keys(), *MAZEGAKI_AMBIGUOUS_MAP.keys())
+            if sum(len(m.group(0)) for m in re.finditer(r"[ぁ-ん]+", k)) >= 2
+        },
+        key=len,
+        reverse=True,
+    )
 )
 _MIN_PRETOKEN_LEN: int = min((len(k) for k in _PRETOKEN_KEYS), default=3)
 _PRETOKEN_RE = re.compile("|".join(re.escape(k) for k in _PRETOKEN_KEYS))
@@ -534,6 +547,44 @@ _PRETOKEN_BY_PREFIX2: dict[str, tuple[str, ...]] = {}
 for _pk in _PRETOKEN_KEYS:
     _p2 = _pk[:2]
     _PRETOKEN_BY_PREFIX2[_p2] = (*_PRETOKEN_BY_PREFIX2.get(_p2, ()), _pk)
+
+_META_MAZE_LEFT_RE = re.compile(
+    r"(?:交ぜ書き|混ぜ書き|まぜがき|仮名交じり|かな交じり|平仮名表記|ひらがな表記|代用表記|新聞表記|常用漢字外|表外漢字|当て字)"
+)
+_META_MAZE_RIGHT_DIRECT_RE = re.compile(
+    r"^(?:という|といった|などの|のような)?(?:交ぜ書き|混ぜ書き|まぜがき|表記|書き方|綴り)"
+)
+_META_MAZE_RIGHT_TOPIC_RE = re.compile(
+    r"^(?:は|とは|を).{0,18}(?:交ぜ書き|混ぜ書き|まぜがき|漢字で書|正字で書|本来の漢字|代用表記|表記)"
+)
+
+
+def is_meta_mazegaki_quote(text: str, start: int, end: int) -> bool:
+    """Return True when `text[start:end]` is a standalone quoted 交ぜ書き (`「改ざん」`)
+    used meta-linguistically to discuss the mazegaki spelling itself (use–mention guard).
+    """
+    n = len(text)
+    if start <= 0 or end >= n:
+        return False
+    if (text[start - 1], text[end]) not in (("「", "」"), ("『", "』")):
+        return False
+
+    # Same-sentence immediate left context (up to 28 chars before opening quote)
+    left_raw = text[max(0, start - 29) : start - 1]
+    for sep in ("。", "！", "？", "\n"):
+        if sep in left_raw:
+            left_raw = left_raw.rsplit(sep, 1)[-1]
+    if _META_MAZE_LEFT_RE.search(left_raw):
+        return True
+
+    # Same-sentence immediate right context (up to 36 chars after closing quote)
+    right_raw = text[end + 1 : min(n, end + 37)]
+    for sep in ("。", "！", "？", "\n"):
+        if sep in right_raw:
+            right_raw = right_raw.split(sep, 1)[0]
+    if _META_MAZE_RIGHT_DIRECT_RE.match(right_raw):
+        return True
+    return bool(_META_MAZE_RIGHT_TOPIC_RE.match(right_raw))
 
 _MAZEGAKI_BY_PREFIX2: dict[str, tuple[tuple[int, str], ...]] = {}
 for _rank, _mk in enumerate(_MAZEGAKI_KEYS_BY_LEN):
@@ -612,17 +663,18 @@ def _is_hira(ch: str) -> bool:
     return bool(ch) and "\u3041" <= ch <= "\u3096"
 
 
-def split_mazegaki_pretoken(text: str) -> list[tuple[str, str | None]]:
-    """Split `text` into `(chunk, seiji_or_none)` around safe 2+-hiragana Layer-1 matches.
+def split_mazegaki_pretoken(text: str) -> list[tuple[str, tuple[str, ...] | None]]:
+    """Split `text` into `(chunk, candidates_or_none)` around safe 2+-hiragana Layer-1 matches.
 
     Guarantees `"".join(chunk for chunk, _ in result) == text` losslessly.
+    Meta-linguistic quoted mentions (`交ぜ書きの「改ざん」`) are preserved untouched as `(matched,)`.
     """
     n = len(text)
     if n < _MIN_PRETOKEN_LEN or not (_KANJI_RE.search(text) and _HIRA_CHAR_RE.search(text)):
         return [(text, None)] if text else []
 
     by_p2 = _PRETOKEN_BY_PREFIX2
-    out: list[tuple[str, str | None]] = []
+    out: list[tuple[str, tuple[str, ...] | None]] = []
     pos = 0
     i = 0
     limit = n - _MIN_PRETOKEN_LEN + 1
@@ -635,10 +687,16 @@ def split_mazegaki_pretoken(text: str) -> list[tuple[str, str | None]]:
                     matched = k
                     break
             if matched is not None:
+                end = i + len(matched)
                 if i > pos:
                     out.append((text[pos:i], None))
-                out.append((matched, MAZEGAKI_SEIIJI_MAP[matched]))
-                i += len(matched)
+                if is_meta_mazegaki_quote(text, i, end):
+                    out.append((matched, (matched,)))
+                elif matched in MAZEGAKI_AMBIGUOUS_MAP:
+                    out.append((matched, MAZEGAKI_AMBIGUOUS_MAP[matched]))
+                else:
+                    out.append((matched, (MAZEGAKI_SEIIJI_MAP[matched],)))
+                i = end
                 pos = i
                 continue
         i += 1

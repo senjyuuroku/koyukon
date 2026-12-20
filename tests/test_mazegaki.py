@@ -130,6 +130,33 @@ def test_mazegaki_layer2_auto_sudachi_fallback(modern: str, expected: str) -> No
 
 
 @pytest.mark.parametrize(
+    ("modern", "expected"),
+    [
+        ("交ぜ書きの「改ざん」という表記は避けるべきだ。", "交ぜ書きの「改ざん」といふ表記は避けるべきだ。"),
+        ("「き損」という交ぜ書き表記を正字に戻す。", "「き損」といふ交ぜ書き表記を正字に戾す。"),
+    ],
+)
+def test_mazegaki_meta_quote_guard(modern: str, expected: str) -> None:
+    """Meta-linguistic quoted 交ぜ書き mentions stay untouched even when MazegakiMode.ON."""
+    assert convert_symbolic(modern, PROFILE_MAZEGAKI_ON) == expected
+
+
+def test_mazegaki_ambiguous_lattice_candidates() -> None:
+    """Context-ambiguous 交ぜ書き emit multi-candidate spans for neural disambiguation."""
+    for src, expected_cands in [
+        ("海岸が波でしん食される。", ("浸蝕", "侵蝕")),
+        ("交通費をせい算する。", ("精算", "清算")),
+        ("水に塩がよう解する。", ("溶解", "熔解")),
+        ("地震で街がかい滅した。", ("潰滅", "壞滅")),
+    ]:
+        spans = build_lattice(src, PROFILE_MAZEGAKI_ON)
+        assert "".join(sp.source for sp in spans) == src
+        amb = [sp for sp in spans if sp.reason == "mazegaki_ambig"]
+        assert len(amb) == 1
+        assert amb[0].candidates == expected_cands
+
+
+@pytest.mark.parametrize(
     "sentence",
     [
         "庭に木を植える方法を子どもに教える。",

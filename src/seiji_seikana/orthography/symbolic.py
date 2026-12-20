@@ -26,6 +26,7 @@ from seiji_seikana.orthography.kanji_tables import (
     SHIN_TO_SEI_UNAMBIGUOUS,
 )
 from seiji_seikana.orthography.mazegaki import (
+    is_meta_mazegaki_quote,
     match_mazegaki_stream,
     restore_mazegaki_auto,
     restore_mazegaki_subcompound,
@@ -909,6 +910,9 @@ UNAMBIGUOUS_KANA_LEMMAS: dict[str, str] = {
     "まじわる": "まじはる",
     "たまわる": "たまはる",
     "よこたわる": "よこたはる",
+    "もうける": "まうける",
+    "おおいかぶさる": "おほひかぶさる",
+    "おおいかぶせる": "おほひかぶせる",
 }
 
 
@@ -1024,6 +1028,10 @@ def _classical_span(tok, next_tok) -> LatticeSpan | None:
     span = lambda why, *c: LatticeSpan(s, tuple(dict.fromkeys(c)), why)
     if s in FIXED and (s != "いえ" or p0 == "感動詞"):
         return span("fixed", FIXED[s])
+    if p0 == "接続詞" and s == "しかし":
+        return span("identity", "しかし")
+    if p0 == "代名詞" and s == "なんじ":
+        return span("nanji_bungo", "なんぢ")
     if s == "がよい":
         return span("identity", "がよい")
     if (p0 == "動詞" and lem == "はいる" and s.startswith("はい")) or (
@@ -1305,11 +1313,17 @@ def _pair_span(ms, i: int, profile: OrthographyProfile, kmap: dict[str, str]) ->
         return None
     jion = pair in ("ちょうちょう", "とうきょう", "がいこく", "かがく", "けんきゅう", "しょうせつ")
     whole = pair if profile.jion == JionMode.OFF and jion else DIRECT_KANA_LEXICON[pair]
-    if pair.endswith("いう") or not {pa, pb} & {"助詞", "動詞", "形容詞", "感動詞"}:
-        return LatticeSpan(pair, (whole,), "direct_kana_merged")
     nxt = (
         ms[i + 2] if i + 2 < len(ms) else None
     )  # に|おい(て), と|おり(ました), もう|し(ない), と|おか
+    if (
+        pair == "ようか"
+        and nxt is not None
+        and nxt.surface() in ("と", "に", "の", "は", "が", "を", "から", "まで", "ごろ", "頃", "目", "間")
+    ):
+        return LatticeSpan("ようか", ("やうか",), "direct_kana_merged")
+    if pair.endswith("いう") or not {pa, pb} & {"助詞", "動詞", "形容詞", "感動詞"}:
+        return LatticeSpan(pair, (whole,), "direct_kana_merged")
     split = [
         x + y
         for x in _convert_token_to_span(a, None, b, profile, kmap).candidates
@@ -1811,6 +1825,31 @@ def _build_lattice_chunk(
             i += 3
             continue
 
+        # -0.5. Meta-linguistic 交ぜ書き quote guard for 1-hiragana/token-boundary mazegaki
+        #       (e.g. 交ぜ書きの「き損」という表記) when MazegakiMode.ON
+        if profile.mazegaki == MazegakiMode.ON and m.surface() in ("「", "『"):
+            close_q = "」" if m.surface() == "「" else "』"
+            close_idx = -1
+            for k in range(i + 2, min(n, i + 6)):
+                if morphemes[k].surface() == close_q:
+                    close_idx = k
+                    break
+            if close_idx != -1:
+                inner_s = "".join(morphemes[j].surface() for j in range(i + 1, close_idx))
+                if (
+                    2 <= len(inner_s) <= 8
+                    and _HAS_KANJI_RE.search(inner_s)
+                    and any("\u3040" <= c <= "\u309F" for c in inner_s)
+                    and is_meta_mazegaki_quote(
+                        text, morphemes[i + 1].begin(), morphemes[close_idx].begin()
+                    )
+                ):
+                    spans.append(LatticeSpan(m.surface(), (m.surface(),), "quote_open"))
+                    spans.append(LatticeSpan(inner_s, (inner_s,), "meta_mazegaki_mention"))
+                    spans.append(LatticeSpan(close_q, (close_q,), "quote_close"))
+                    i = close_idx + 1
+                    continue
+
         # 0. Optional 交ぜ書き (Mazegaki) -> 正字 restoration (active ONLY when MazegakiMode.ON)
         if profile.mazegaki == MazegakiMode.ON:
             mz = match_mazegaki_stream(morphemes, i)
@@ -1834,6 +1873,19 @@ def _build_lattice_chunk(
         # Deterministic その余 -> その餘 ("the rest of", NEVER first-person pronoun 余)
         if m.surface() == "その余":
             spans.append(LatticeSpan("その余", ("その餘",), "sono_yo"))
+            i += 1
+            continue
+
+        # Idiomatic 〜線を画す / 境界を画す / 時代を画す / 紀元を画す -> always 劃す (demarcate)
+        if (
+            m.surface().startswith("画")
+            and m.part_of_speech()[0] == "動詞"
+            and m.dictionary_form() in ("画す", "画する")
+            and i >= 2
+            and morphemes[i - 1].surface() == "を"
+            and morphemes[i - 2].surface().endswith(("線", "界", "境", "時代", "時期", "紀元"))
+        ):
+            spans.append(LatticeSpan(m.surface(), ("劃" + m.surface()[1:],), "idiom_kakusu"))
             i += 1
             continue
 
@@ -2069,12 +2121,23 @@ def _build_lattice_chunk(
                 s1_m == "いい"
                 and m.part_of_speech()[0] == "形容詞"
                 and (
-                    s2_m in ("たり", "たる", "さま", "立て", "出し", "掛け", "残し", "捨て", "放ち", "過ぎ", "付け", "つけ", "慣れ")
+                    s2_m in (
+                        "たり", "たる", "さま", "立て", "出し", "掛け", "残し", "捨て", "放ち", "過ぎ", "付け", "つけ", "慣れ",
+                        "ける", "けり", "けれ", "たまふ", "たまへ", "たまひ", "たまう", "たまえ", "たまい", "ぬ", "つ", "つつ",
+                    )
                     or (s2_m == "よう" and i + 2 < n and morphemes[i + 2].surface() in ("も", "が", "は", "の"))
                 )
             ):
                 spans.append(LatticeSpan("いい", ("いひ",), "ihi_verb_split"))
                 i += 1
+                continue
+            if s1_m == "なん" and s2_m == "じら":
+                spans.append(LatticeSpan("なんじら", ("なんぢら",), "nanji_bungo"))
+                i += 2
+                continue
+            if s1_m == "なん" and s2_m == "じ" and m.part_of_speech()[0] in ("名詞", "代名詞"):
+                spans.append(LatticeSpan("なんじ", ("なんぢ", "なんじ"), "nanji_homograph"))
+                i += 2
                 continue
             if (
                 s2_m == "がわ"
@@ -2279,6 +2342,37 @@ def _build_lattice_chunk(
                         )
                         i += 2
                         continue
+                if (
+                    len(s1) == 2
+                    and len(s2) == 2
+                    and s2.endswith("ん")
+                    and _HIRAGANA_RE.match(s1)
+                    and _HIRAGANA_RE.match(s2)
+                    and (
+                        (p1_tuple[0] in ("名詞", "形状詞", "接頭辞") and p2_tuple[0] == "助動詞")
+                        or (p1_tuple[:2] == ("形状詞", "助動詞語幹") and p2_tuple[0] in ("名詞", "接尾辞"))
+                    )
+                    and i + 2 < n
+                    and morphemes[i + 2].part_of_speech()[0] in ("名詞", "助詞", "接尾辞")
+                    and pair not in MODERN_IDENTITY_GUARD
+                    and pair not in KANA_HOMOGRAPH_CANDIDATES
+                ):
+                    hits_pair = _get_lexicon().lookup_kana(pair)
+                    if hits_pair:
+                        spans.append(
+                            _for_profile(
+                                LatticeSpan(
+                                    pair,
+                                    tuple(dict.fromkeys([pair, *hits_pair])),
+                                    "lexicon_kana_ambig",
+                                ),
+                                "名詞",
+                                "",
+                                profile,
+                            )
+                        )
+                        i += 2
+                        continue
             if pair in ("仮名遣い", "思い違い", "笑い声"):
                 merged_map = {"仮名遣い": "假名遣ひ", "思い違い": "思ひ違ひ", "笑い声": "笑ひ聲"}
                 spans.append(LatticeSpan(pair, (merged_map[pair],), "fixed_merged"))
@@ -2339,9 +2433,14 @@ def build_lattice(text: str, profile: OrthographyProfile = PROFILE_STANDARD) -> 
         chunks = split_mazegaki_pretoken(text)
         if len(chunks) > 1 or (len(chunks) == 1 and chunks[0][1] is not None):
             spans: list[LatticeSpan] = []
-            for chunk, seiji in chunks:
-                if seiji is not None:
-                    spans.append(LatticeSpan(chunk, (seiji,), "mazegaki"))
+            for chunk, cands in chunks:
+                if cands is not None:
+                    reason = (
+                        "meta_mazegaki_mention"
+                        if len(cands) == 1 and cands[0] == chunk
+                        else ("mazegaki_ambig" if len(cands) > 1 else "mazegaki")
+                    )
+                    spans.append(LatticeSpan(chunk, cands, reason))
                 elif chunk:
                     spans.extend(_build_lattice_chunk(chunk, profile, tok, kakikae_map))
             return spans
