@@ -135,7 +135,7 @@ def _encode_chunk(rows: list[dict]) -> dict[str, np.ndarray]:
             _E_STORE,
             _E_TOK,
             max_cands=_E_MAX_CANDS,
-            max_len=512,
+            max_len=510,
             force_forms=force_forms,
             only_spans=only_spans,
         )
@@ -885,7 +885,7 @@ def _build_param_groups(
 ) -> list[dict]:
     """Build optimizer param groups with optional layer-wise learning rate decay (LLRD)."""
     num_layers = int(raw_model.encoder.config.num_hidden_layers)
-    layer_re = re.compile(r"^encoder\.layers\.(\d+)\.")
+    layer_re = re.compile(r"^encoder\.(?:encoder\.layer|layers)\.(\d+)\.")
     buckets: dict[float, list[nn.Parameter]] = defaultdict(list)
 
     for name, param in raw_model.named_parameters():
@@ -923,6 +923,8 @@ _FOCUS_STREAMS = {
     "contrast_v8",
     "contrast_v9",
     "contrast_v10",
+    "hard_mined_v11",
+    "contrast_v11",
     "lattice_miss",
     "masked_dual_nat",
     "kyuji_shinkana",

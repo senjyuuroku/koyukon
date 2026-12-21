@@ -32,6 +32,7 @@ from seiji_seikana.models.span_scorer import (
     SpanDecision,
     collate_encoded,
     decode_encoded_logits,
+    default_max_len_for_backbone,
     encode,
 )
 from seiji_seikana.orthography.profile import PROFILE_STANDARD, OrthographyProfile
@@ -170,6 +171,9 @@ class HybridSeijiConverter:
 
         self.tok = AutoTokenizer.from_pretrained(self.backbone)
         self.pad_id = self.tok.pad_token_id if self.tok.pad_token_id is not None else 0
+        self._tok_cache: dict[str, tuple[Any, int, int]] = {
+            self.backbone: (self.tok, self.pad_id, default_max_len_for_backbone(self.backbone))
+        }
         resolved_store = Path(store_path)
         if resolved_store == DEFAULT_CANDIDATE_STORE and meta.get("candidate_store"):
             meta_store = _resolve_repo_path(meta["candidate_store"])
@@ -207,8 +211,8 @@ class HybridSeijiConverter:
                 str(fast_path), self._make_ort_opts(), providers=["CPUExecutionProvider"]
             )
 
-        # Specialist ensemble configs: list of (onnx_path, temperature, weight) tuples
-        self._specialist_configs: list[tuple[Path, float, float]] = []
+        # Specialist ensemble configs: list of (onnx_path, temperature, weight, backbone) tuples
+        self._specialist_configs: list[tuple[Path, float, float, str]] = []
         spec_cfg = meta.get("specialists")
         if isinstance(spec_cfg, list) and spec_cfg:
             for item in spec_cfg:
@@ -216,18 +220,23 @@ class HybridSeijiConverter:
                 if sp is None:
                     continue
                 self._specialist_configs.append(
-                    (sp, float(item.get("temperature", 1.0)), float(item.get("weight", 1.0)))
+                    (
+                        sp,
+                        float(item.get("temperature", 1.0)),
+                        float(item.get("weight", 1.0)),
+                        str(item.get("backbone", self.backbone)),
+                    )
                 )
         if not self._specialist_configs:
-            self._specialist_configs.append((self._onnx_path, self.temperature, 1.0))
+            self._specialist_configs.append((self._onnx_path, self.temperature, 1.0, self.backbone))
             second_path = _res_onnx(meta.get("second_onnx_int8"))
             if second_path is not None:
                 self._specialist_configs.append(
-                    (second_path, float(meta.get("second_temperature", 1.1)), 1.0)
+                    (second_path, float(meta.get("second_temperature", 1.1)), 1.0, self.backbone)
                 )
 
         self.sess: ort.InferenceSession | None = None
-        self.specialists: list[tuple[ort.InferenceSession, float, float]] = []
+        self.specialists: list[tuple[ort.InferenceSession, float, float, str]] = []
         self._sess_input_names: dict[Any, tuple[str, ...]] = {}
 
         # Optional GPU Turbo Mode (PyTorch BF16 batched inference, 0 GB VRAM when OFF)
@@ -235,7 +244,7 @@ class HybridSeijiConverter:
         self._gpu_mode: bool = False
         self._last_gpu_use: float | None = None
         self._gpu_fast_model: Any = None
-        self._gpu_specialists: list[tuple[Any, float, float]] = []
+        self._gpu_specialists: list[tuple[Any, float, float, str]] = []
         fast_ckpt = _resolve_repo_path(meta.get("fast_ckpt"))
         self._gpu_fast_cfg: tuple[Path, str, bool] | None = (
             (
@@ -381,6 +390,44 @@ class HybridSeijiConverter:
         except RuntimeError:
             return 0.0
 
+    def _shares_primary_tokenizer(self, backbone: str) -> bool:
+        if backbone == self.backbone:
+            return True
+        low_p = self.backbone.lower()
+        low_b = backbone.lower()
+        mb_family = ("modernbert-ja-", "ruri-v3-")
+        return any(k in low_p for k in mb_family) and any(k in low_b for k in mb_family)
+
+    def _get_tok_info(self, backbone: str) -> tuple[Any, int, int]:
+        if self._shares_primary_tokenizer(backbone):
+            return self.tok, self.pad_id, default_max_len_for_backbone(self.backbone)
+        info = self._tok_cache.get(backbone)
+        if info is None:
+            t = AutoTokenizer.from_pretrained(backbone)
+            pid = t.pad_token_id if t.pad_token_id is not None else 0
+            info = (t, pid, default_max_len_for_backbone(backbone))
+            self._tok_cache[backbone] = info
+        return info
+
+    def _align_alt_logits(self, base_enc: Encoded, alt_enc: Encoded, alt_logits: np.ndarray) -> np.ndarray:
+        n_c = len(base_enc.cand_pos)
+        if len(alt_enc.cand_pos) == n_c and alt_enc.amb_indices == base_enc.amb_indices:
+            return alt_logits
+        aligned = np.zeros(n_c, dtype=np.float32)
+        alt_off: dict[int, tuple[int, int]] = {}
+        off = 0
+        for sp_idx, cs in zip(alt_enc.amb_indices, alt_enc.cands, strict=True):
+            alt_off[sp_idx] = (off, len(cs))
+            off += len(cs)
+        b_off = 0
+        for sp_idx, cs in zip(base_enc.amb_indices, base_enc.cands, strict=True):
+            k = len(cs)
+            if sp_idx in alt_off and alt_off[sp_idx][1] == k:
+                a0 = alt_off[sp_idx][0]
+                aligned[b_off : b_off + k] = alt_logits[a0 : a0 + k]
+            b_off += k
+        return aligned
+
     def _load_gpu_scorer(self, ckpt_path: Path, backbone: str, isolate_cands: bool) -> Any:
         from safetensors.torch import load_file
 
@@ -390,7 +437,8 @@ class HybridSeijiConverter:
         proj_k = int(sd["cand_proj.weight"].shape[0])
         hidden_d = int(sd["cand_proj.weight"].shape[1])
         context_window = int(sd["span_proj.weight"].shape[1]) == 4 * hidden_d
-        mask_id = self.tok.mask_token_id if self.tok.mask_token_id is not None else 5
+        sp_tok, _, _ = self._get_tok_info(backbone)
+        mask_id = sp_tok.mask_token_id if sp_tok.mask_token_id is not None else 5
         model = LatticeSpanScorer(
             backbone=backbone,
             k=proj_k,
@@ -417,12 +465,12 @@ class HybridSeijiConverter:
             self._last_gpu_use = time.monotonic()
             return self._gpu_fast_model
 
-    def _ensure_gpu_specialists_loaded(self) -> list[tuple[Any, float, float]]:
+    def _ensure_gpu_specialists_loaded(self) -> list[tuple[Any, float, float, str]]:
         with self._gpu_lock:
             if not self._gpu_specialists:
                 for ckpt, bb, iso, sp_temp, sp_w in self._gpu_specialist_cfgs:
                     m = self._load_gpu_scorer(ckpt, bb, iso)
-                    self._gpu_specialists.append((m, sp_temp, sp_w))
+                    self._gpu_specialists.append((m, sp_temp, sp_w, bb))
             self._last_gpu_use = time.monotonic()
             return list(self._gpu_specialists)
 
@@ -465,16 +513,29 @@ class HybridSeijiConverter:
         model: Any,
         items: list[_PendingItem],
         batch_size: int = 64,
+        backbone: str | None = None,
+        profile: OrthographyProfile = PROFILE_STANDARD,
     ) -> list[np.ndarray]:
         """Run length-sorted BF16 GPU batch inference on a LatticeSpanScorer model."""
         n = len(items)
         if n == 0:
             return []
-        order = sorted(range(n), key=lambda idx: len(items[idx].enc.input_ids))
+        use_alt = backbone is not None and not self._shares_primary_tokenizer(backbone)
+        if use_alt:
+            assert backbone is not None
+            sp_tok, sp_pad, sp_maxlen = self._get_tok_info(backbone)
+            encs = [
+                encode(it.text, it.spans, profile, self.store, sp_tok, max_cands=self.max_cands, max_len=sp_maxlen)
+                for it in items
+            ]
+        else:
+            sp_pad = self.pad_id
+            encs = [it.enc for it in items]
+        order = sorted(range(n), key=lambda idx: len(encs[idx].input_ids))
         results: list[np.ndarray | None] = [None] * n
         for start in range(0, n, batch_size):
             sub_idx = order[start : start + batch_size]
-            batch = collate_encoded([items[i].enc for i in sub_idx], pad_id=self.pad_id)
+            batch = collate_encoded([encs[i] for i in sub_idx], pad_id=sp_pad)
             batch_gpu = {k: v.to("cuda", non_blocking=True) for k, v in batch.items()}
             with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                 logits = model(
@@ -492,11 +553,16 @@ class HybridSeijiConverter:
                 )
             logits_np = logits.detach().float().cpu().numpy()
             for row_i, orig_i in enumerate(sub_idx):
-                results[orig_i] = logits_np[row_i, : len(items[orig_i].enc.cand_pos)]
+                raw_l = logits_np[row_i, : len(encs[orig_i].cand_pos)]
+                results[orig_i] = (
+                    self._align_alt_logits(items[orig_i].enc, encs[orig_i], raw_l)
+                    if use_alt
+                    else raw_l
+                )
         self._last_gpu_use = time.monotonic()
         return [r for r in results if r is not None]
 
-    def _ensure_specialists_loaded(self) -> list[tuple[ort.InferenceSession, float, float]]:
+    def _ensure_specialists_loaded(self) -> list[tuple[ort.InferenceSession, float, float, str]]:
         """Load specialist ONNX sessions on demand (thread-safe) and refresh idle timestamp."""
         with self._specialist_lock:
             if not self.specialists:
@@ -504,7 +570,7 @@ class HybridSeijiConverter:
                 loaded_by_path: dict[Path, ort.InferenceSession] = {}
                 if self.sess is not None:
                     loaded_by_path[self._onnx_path.resolve()] = self.sess
-                for sp, sp_temp, sp_w in self._specialist_configs:
+                for sp, sp_temp, sp_w, sp_bb in self._specialist_configs:
                     resolved = sp.resolve()
                     s_sess = loaded_by_path.get(resolved)
                     if s_sess is None:
@@ -512,7 +578,7 @@ class HybridSeijiConverter:
                             str(sp), opts, providers=["CPUExecutionProvider"]
                         )
                         loaded_by_path[resolved] = s_sess
-                    self.specialists.append((s_sess, sp_temp, sp_w))
+                    self.specialists.append((s_sess, sp_temp, sp_w, sp_bb))
                 if self.sess is None:
                     self.sess = loaded_by_path.get(self._onnx_path.resolve())
                     if self.sess is None and self.specialists:
@@ -549,7 +615,7 @@ class HybridSeijiConverter:
                     return unloaded_any
                 if (time.monotonic() - self._last_specialist_use) <= self._specialist_idle_seconds:
                     return unloaded_any
-            for sp_sess, _, _ in self.specialists:
+            for sp_sess, _, _, _ in self.specialists:
                 self._sess_input_names.pop(sp_sess, None)
             if self.sess is not None:
                 self._sess_input_names.pop(self.sess, None)
@@ -764,11 +830,12 @@ class HybridSeijiConverter:
                     if escalated_gpu:
                         gpu_specs = self._ensure_gpu_specialists_loaded()
                         wf = self.ensemble_fast_weight
-                        total_sw = sum(w for _, _, w in gpu_specs) or 1.0
+                        total_sw = sum(w for _, _, w, _ in gpu_specs) or 1.0
                         esc_items = [p for p, _ in escalated_gpu]
                         tb_spec = time.perf_counter()
                         spec_by_model = [
-                            self._run_gpu_batch(sp_m, esc_items) for sp_m, _, _ in gpu_specs
+                            self._run_gpu_batch(sp_m, esc_items, backbone=sp_bb, profile=profile)
+                            for sp_m, _, _, sp_bb in gpu_specs
                         ]
                         per_spec_ms = ((time.perf_counter() - tb_spec) * 1000.0) / len(esc_items)
 
@@ -777,7 +844,7 @@ class HybridSeijiConverter:
                             l_blend = np.zeros(n_c, dtype=np.float32)
                             if wf > 0.0:
                                 l_blend += wf * (l_fast / self.fast_temperature)
-                            for sp_i, (_, sp_temp, sp_w) in enumerate(gpu_specs):
+                            for sp_i, (_, sp_temp, sp_w, _) in enumerate(gpu_specs):
                                 l_blend += (
                                     (1.0 - wf)
                                     * (sp_w / total_sw)
@@ -803,14 +870,17 @@ class HybridSeijiConverter:
                             unique_out[p.u_idx] = (res, repls)
                 else:
                     gpu_specs = self._ensure_gpu_specialists_loaded()
-                    total_sw = sum(w for _, _, w in gpu_specs) or 1.0
+                    total_sw = sum(w for _, _, w, _ in gpu_specs) or 1.0
                     tb_spec = time.perf_counter()
-                    spec_by_model = [self._run_gpu_batch(sp_m, pending) for sp_m, _, _ in gpu_specs]
+                    spec_by_model = [
+                        self._run_gpu_batch(sp_m, pending, backbone=sp_bb, profile=profile)
+                        for sp_m, _, _, sp_bb in gpu_specs
+                    ]
                     per_spec_ms = ((time.perf_counter() - tb_spec) * 1000.0) / len(pending)
                     for idx_p, p in enumerate(pending):
                         n_c = len(p.enc.cand_pos)
                         l_blend = np.zeros(n_c, dtype=np.float32)
-                        for sp_i, (_, sp_temp, sp_w) in enumerate(gpu_specs):
+                        for sp_i, (_, sp_temp, sp_w, _) in enumerate(gpu_specs):
                             l_blend += (sp_w / total_sw) * (spec_by_model[sp_i][idx_p] / sp_temp)
                         decoded = decode_encoded_logits(
                             p.spans,
@@ -873,35 +943,71 @@ class HybridSeijiConverter:
 
                 if escalated:
                     specialists = self._ensure_specialists_loaded()
-                    for sp_sess, _, _ in specialists:
+                    for sp_sess, _, _, _ in specialists:
                         self._sess_inputs(sp_sess)
                     wf = self.ensemble_fast_weight
-                    total_sw = sum(w for _, _, w in specialists) or 1.0
+                    total_sw = sum(w for _, _, w, _ in specialists) or 1.0
                     tb_spec = time.perf_counter()
                     n_specs = len(specialists)
+                    # Pre-encode once per distinct alt tokenizer (e.g. RoBERTa-Large alongside ModernBERT)
+                    alt_encs: dict[str, list[tuple[Encoded, dict[str, torch.Tensor]]]] = {}
+                    for _, _, _, sp_bb in specialists:
+                        if not self._shares_primary_tokenizer(sp_bb) and sp_bb not in alt_encs:
+                            sp_tok, sp_pad, sp_maxlen = self._get_tok_info(sp_bb)
+                            rows_alt: list[tuple[Encoded, dict[str, torch.Tensor]]] = []
+                            for p, _ in escalated:
+                                ae = encode(
+                                    p.text,
+                                    p.spans,
+                                    profile,
+                                    self.store,
+                                    sp_tok,
+                                    max_cands=self.max_cands,
+                                    max_len=sp_maxlen,
+                                )
+                                rows_alt.append((ae, collate_encoded([ae], pad_id=sp_pad)))
+                            alt_encs[sp_bb] = rows_alt
+
                     if (len(escalated) == 1 and n_specs == 1) or self._batch_workers <= 1:
-                        spec_results: list[list[np.ndarray]] = [
-                            [
-                                self._run_ort(p.batch, sp_sess)[0, : len(p.enc.cand_pos)]
-                                for sp_sess, _, _ in specialists
-                            ]
-                            for p, _ in escalated
-                        ]
+                        spec_results: list[list[np.ndarray]] = []
+                        for row_i, (p, _) in enumerate(escalated):
+                            row_out: list[np.ndarray] = []
+                            for sp_sess, _, _, sp_bb in specialists:
+                                if sp_bb in alt_encs:
+                                    ae, ab = alt_encs[sp_bb][row_i]
+                                    raw_l = self._run_ort(ab, sp_sess)[0, : len(ae.cand_pos)]
+                                    row_out.append(self._align_alt_logits(p.enc, ae, raw_l))
+                                else:
+                                    row_out.append(
+                                        self._run_ort(p.batch, sp_sess)[0, : len(p.enc.cand_pos)]
+                                    )
+                            spec_results.append(row_out)
                     else:
-                        # Submit every (sentence, specialist) B=1 task to shared ORT worker pool:
-                        # parallelizes 2x310M specialists on single sentences AND streams batches concurrently!
                         pool = self._get_ort_pool()
                         spec_futs = [
                             [
-                                pool.submit(self._run_ort, p.batch, sp_sess)
-                                for sp_sess, _, _ in specialists
+                                pool.submit(
+                                    self._run_ort,
+                                    alt_encs[sp_bb][row_i][1] if sp_bb in alt_encs else p.batch,
+                                    sp_sess,
+                                )
+                                for sp_sess, _, _, sp_bb in specialists
                             ]
-                            for p, _ in escalated
+                            for row_i, (p, _) in enumerate(escalated)
                         ]
-                        spec_results = [
-                            [fut.result()[0, : len(p.enc.cand_pos)] for fut in row_futs]
-                            for row_futs, (p, _) in zip(spec_futs, escalated, strict=True)
-                        ]
+                        spec_results = []
+                        for row_i, (row_futs, (p, _)) in enumerate(
+                            zip(spec_futs, escalated, strict=True)
+                        ):
+                            row_out = []
+                            for fut, (_, _, _, sp_bb) in zip(row_futs, specialists, strict=True):
+                                if sp_bb in alt_encs:
+                                    ae = alt_encs[sp_bb][row_i][0]
+                                    raw_l = fut.result()[0, : len(ae.cand_pos)]
+                                    row_out.append(self._align_alt_logits(p.enc, ae, raw_l))
+                                else:
+                                    row_out.append(fut.result()[0, : len(p.enc.cand_pos)])
+                            spec_results.append(row_out)
                     per_spec_ms = ((time.perf_counter() - tb_spec) * 1000.0) / len(escalated)
 
                     for (p, l_fast), sp_logits_row in zip(escalated, spec_results, strict=True):
@@ -909,7 +1015,7 @@ class HybridSeijiConverter:
                         l_blend = np.zeros(n_c, dtype=np.float32)
                         if wf > 0.0:
                             l_blend += wf * (l_fast / self.fast_temperature)
-                        for l_sp, (_, sp_temp, sp_w) in zip(
+                        for l_sp, (_, sp_temp, sp_w, _) in zip(
                             sp_logits_row, specialists, strict=True
                         ):
                             l_blend += (1.0 - wf) * (sp_w / total_sw) * (l_sp / sp_temp)

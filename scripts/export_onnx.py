@@ -31,6 +31,7 @@ from seiji_seikana.models.span_scorer import (
     LatticeSpanScorer,
     collate_encoded,
     decode_encoded_logits,
+    default_max_len_for_backbone,
     encode,
 )
 from seiji_seikana.orthography.profile import PROFILE_STANDARD
@@ -126,7 +127,11 @@ def main() -> None:
         "大きなじしんが起きたので、じしんを失った。",
         "甘い かし を食べながら、うたの かし を思い出した。",
     ]
-    encs = [encode(t, build_lattice(t, PROFILE_STANDARD), PROFILE_STANDARD, store, tok, max_cands=args.max_cands) for t in sample_texts]
+    max_len = default_max_len_for_backbone(args.backbone)
+    encs = [
+        encode(t, build_lattice(t, PROFILE_STANDARD), PROFILE_STANDARD, store, tok, max_cands=args.max_cands, max_len=max_len)
+        for t in sample_texts
+    ]
     sample_batch = collate_encoded(encs, pad_id=pad_id)
     sample_tuple = tuple(sample_batch[n] for n in input_names)
 
@@ -192,7 +197,7 @@ def main() -> None:
     encoded_cal: list[tuple[dict, Any, dict[str, torch.Tensor]]] = []
     for r in cal_rows:
         spans = build_lattice(r["modern"], PROFILE_STANDARD)
-        enc = encode(r["modern"], spans, PROFILE_STANDARD, store, tok, max_cands=args.max_cands)
+        enc = encode(r["modern"], spans, PROFILE_STANDARD, store, tok, max_cands=args.max_cands, max_len=max_len)
         if not enc.cands:
             continue
         encoded_cal.append((r, enc, collate_encoded([enc], pad_id=pad_id)))

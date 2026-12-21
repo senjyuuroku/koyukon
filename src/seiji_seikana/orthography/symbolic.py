@@ -1080,7 +1080,7 @@ def _classical_span(tok, next_tok) -> LatticeSpan | None:
         return span("volitional_utsurau", "移らう")
     if p0 == "形状詞" and s in ("露わ", "現わ", "表わ"):
         return span("adjv_ha", K(s[:-1] + "は"))
-    if s in ("住い", "行くえ", "行え", "一きわ", "一しお", "終い", "値い", "嗽い", "工合い", "横あい", "手ざわり", "間にあわせ", "青あお"):
+    if s in ("住い", "行くえ", "行え", "一きわ", "一しお", "終い", "値い", "嗽い", "工合い", "横あい", "手ざわり", "間にあわせ", "青あお", "あいの手", "あい染め"):
         fixed_mixed = {
             "住い": "住ひ",
             "行くえ": "行くへ",
@@ -1095,6 +1095,8 @@ def _classical_span(tok, next_tok) -> LatticeSpan | None:
             "手ざわり": "手ざはり",
             "間にあわせ": "間にあはせ",
             "青あお": "青あを",
+            "あいの手": "あひの手",
+            "あい染め": "あゐ染め",
         }
         return span("fixed_mixed_noun", K(fixed_mixed[s]))
     # Unambiguous Daijirin4 POS-specific adverbs / nouns / interjections
@@ -1275,6 +1277,18 @@ def _classical_span(tok, next_tok) -> LatticeSpan | None:
         else:
             out = _okuri(s[:-1]) + s[-1]  # 考えつく 言い出す 合わせる 表わす; final い of 拭い(て) is イ音便
         return span("compound_first", K(out)) if out != s else None
+    if (
+        s == "よう"
+        and p0 == "形状詞"
+        and p[1] == "助動詞語幹"
+        and nxt in ("に", "な", "だ", "で", "、", "。", "です", "だっ", "なら", "でし")
+    ):
+        # Auxiliary 様 (〜のように, 〜ないよう、, 〜のようだ) is always やう; excludes noun 用を/用が
+        return span("aux_yau", "やう")
+    if s == "思うさま":
+        return span("adverb_omofusama", "思ふさま")
+    if s in ("きわまる", "きわまっ", "きわまり", "きわまれ", "きわまら") and lem == "きわまる":
+        return span("kana_unambig_inflected", "きはま" + s[3:])
     if homo and p0 not in ("助動詞", "助詞"):
         hit = [h for h in _hist(s, norm)[0] if h in homo]
         keep = p0 in ("感動詞", "接頭辞") or (p0 == "副詞" and s not in ("そう", "こう"))
@@ -2190,6 +2204,29 @@ def _build_lattice_chunk(
             if s1_m == "用" and s2_m == "うる" and morphemes[i + 1].part_of_speech()[0] == "動詞":
                 spans.append(LatticeSpan("用うる", ("用ふる",), "bungo_mochifuru"))
                 i += 2
+                continue
+            # Unambiguous Daijirin4 compound たえ + がたい/がたく -> たへがたい/たへがたく (堪え難い)
+            if s1_m == "たえ" and s2_m in ("がたい", "がたく", "がたき", "がたし", "がたくて"):
+                spans.append(LatticeSpan("たえ" + s2_m, ("たへ" + s2_m,), "lexicon_unambig_tahegatai"))
+                i += 2
+                continue
+            # 3-token Sudachi over-split of Daijirin4 かおばせ (か+おば+せ -> かほばせ)
+            if s1_m == "か" and s2_m == "おば" and i + 2 < n and morphemes[i + 2].surface() == "せ":
+                spans.append(LatticeSpan("かおばせ", ("かほばせ",), "kana_3tok_kahobase"))
+                i += 3
+                continue
+            # 3-token Sudachi over-split of を + うしない + し/て/た (う+し+ない -> うしなひ)
+            if (
+                i > 0
+                and morphemes[i - 1].surface() == "を"
+                and s1_m == "う"
+                and s2_m == "し"
+                and i + 3 < n
+                and morphemes[i + 2].surface() == "ない"
+                and morphemes[i + 3].surface() in ("し", "て", "た", "たる", "たり")
+            ):
+                spans.append(LatticeSpan("うしない", ("うしなひ",), "kana_3tok_ushinahi"))
+                i += 3
                 continue
             # Pre-war large-ya じや (= ぢや, contracted では) split as じ(助動詞) + や(助詞)
             if (

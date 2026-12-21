@@ -136,6 +136,14 @@ class Encoded:
     cands: list[list[Candidate]]
 
 
+def default_max_len_for_backbone(backbone: str) -> int:
+    """Return safe max sequence length for encode() given a backbone name."""
+    low = backbone.lower()
+    if any(k in low for k in ("seq512", "roberta-large-japanese", "ruri-large-v2", "deberta")):
+        return 510
+    return 768
+
+
 def encode(
     text: str,
     spans: list[LatticeSpan],
@@ -382,30 +390,47 @@ class LatticeSpanScorer(nn.Module):
             k_mask = (input_ids == self.mask_id).unsqueeze(1)
             allow = (k == 0) | ((q > 0) & (k > 0) & ((q == k) | (same_span & k_mask)))
             full = allow & attention_mask.bool().unsqueeze(1)  # [B, T, T]
-            sw_cfg = getattr(self.encoder.config, "sliding_window", None)
-            if sw_cfg is None:
-                sw = int(getattr(self.encoder.config, "local_attention", 128)) // 2
-            else:
-                sw = int(sw_cfg)
-            near = (pos_ids.unsqueeze(2) - pos_ids.unsqueeze(1)).abs() <= sw
             full_4d = full.unsqueeze(1)
-            slide_4d = (full & near).unsqueeze(1)
-            if self.encoder.config._attn_implementation == "sdpa":
-                enc_mask: Any = {
-                    "full_attention": full_4d,
-                    "sliding_attention": slide_4d,
-                }
+            model_type = getattr(self.encoder.config, "model_type", "modernbert")
+            if model_type == "modernbert":
+                sw_cfg = getattr(self.encoder.config, "sliding_window", None)
+                if sw_cfg is None:
+                    sw = int(getattr(self.encoder.config, "local_attention", 128)) // 2
+                else:
+                    sw = int(sw_cfg)
+                near = (pos_ids.unsqueeze(2) - pos_ids.unsqueeze(1)).abs() <= sw
+                slide_4d = (full & near).unsqueeze(1)
+                if self.encoder.config._attn_implementation == "sdpa":
+                    enc_mask: Any = {
+                        "full_attention": full_4d,
+                        "sliding_attention": slide_4d,
+                    }
+                else:
+                    zero = x.new_zeros(())
+                    neg_inf = x.new_full((), torch.finfo(x.dtype).min)
+                    enc_mask = {
+                        "full_attention": torch.where(full_4d, zero, neg_inf),
+                        "sliding_attention": torch.where(slide_4d, zero, neg_inf),
+                    }
+                pos_ids_enc = pos_ids
             else:
-                zero = x.new_zeros(())
-                neg_inf = x.new_full((), torch.finfo(x.dtype).min)
-                enc_mask = {
-                    "full_attention": torch.where(full_4d, zero, neg_inf),
-                    "sliding_attention": torch.where(slide_4d, zero, neg_inf),
-                }
+                # Standard RoBERTa / BERT / XLM-RoBERTa 4D isolation mask & safe position_ids
+                max_pos_idx = int(getattr(self.encoder.config, "max_position_embeddings", 514)) - 1
+                if model_type in ("roberta", "xlm-roberta"):
+                    pad_off = int(getattr(self.encoder.config, "pad_token_id", 0) or 0) + 1
+                    pos_ids_enc = (pos_ids + pad_off).clamp(max=max_pos_idx)
+                else:
+                    pos_ids_enc = pos_ids.clamp(max=max_pos_idx)
+                if self.encoder.config._attn_implementation == "sdpa":
+                    enc_mask = full_4d
+                else:
+                    zero = x.new_zeros(())
+                    neg_inf = x.new_full((), torch.finfo(x.dtype).min)
+                    enc_mask = torch.where(full_4d, zero, neg_inf)
             h = self.encoder(
                 inputs_embeds=x,
                 attention_mask=enc_mask,
-                position_ids=pos_ids,
+                position_ids=pos_ids_enc,
             ).last_hidden_state
         else:
             h = self.encoder(inputs_embeds=x, attention_mask=attention_mask).last_hidden_state
@@ -533,6 +558,8 @@ def predict_batch(
     """Run fast batched inference with 0-ambiguity fastpath."""
     results: list[ScorerOutput | None] = [None] * len(texts)
     to_score: list[tuple[int, list[LatticeSpan], Encoded]] = []
+    max_pos_cfg = int(getattr(model.encoder.config, "max_position_embeddings", 768))
+    max_len = min(768, max(256, max_pos_cfg - 4))
 
     for idx, text in enumerate(texts):
         spans = build_lattice(text, profile)
@@ -542,7 +569,7 @@ def predict_batch(
                 output=out, risk=0.0, null_won=False, n_ambiguous=0, decisions=[]
             )
             continue
-        enc = encode(text, spans, profile, store, tok, max_cands=max_cands)
+        enc = encode(text, spans, profile, store, tok, max_cands=max_cands, max_len=max_len)
         if not enc.cands:
             canonical = "".join(
                 store.best_candidate(s, profile) if s.is_ambiguous else s.best for s in spans
