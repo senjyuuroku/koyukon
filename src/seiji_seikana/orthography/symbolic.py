@@ -2180,10 +2180,27 @@ def _build_lattice_chunk(
                         "ける", "けり", "けれ", "たまふ", "たまへ", "たまひ", "たまう", "たまえ", "たまい", "ぬ", "つ", "つつ", "て",
                     )
                     or (s2_m == "よう" and i + 2 < n and morphemes[i + 2].surface() in ("も", "が", "は", "の"))
+                    or (s2_m == "し" and i + 2 < n and morphemes[i + 2].surface() in ("所", "ところ", "もの", "こと", "如く", "ごとく"))
                 )
             ):
                 spans.append(LatticeSpan("いい", ("いひ",), "ihi_verb_split"))
                 i += 1
+                continue
+            # Classical ハ行上二段 用ふる split by Sudachi as 用(名詞) + うる(動詞)
+            if s1_m == "用" and s2_m == "うる" and morphemes[i + 1].part_of_speech()[0] == "動詞":
+                spans.append(LatticeSpan("用うる", ("用ふる",), "bungo_mochifuru"))
+                i += 2
+                continue
+            # Pre-war large-ya じや (= ぢや, contracted では) split as じ(助動詞) + や(助詞)
+            if (
+                s1_m == "じ"
+                and s2_m == "や"
+                and m.part_of_speech()[0] == "助動詞"
+                and i + 2 < n
+                and morphemes[i + 2].surface() in ("ござい", "ござる", "ない", "なかっ", "なし", "なく", "あり", "ある", "ねえ", "ねぇ")
+            ):
+                spans.append(LatticeSpan("じや", ("ぢや",), "copula_jiya_to_diya"))
+                i += 2
                 continue
             if s1_m == "工合" and s2_m == "い":
                 spans.append(LatticeSpan("工合い", ("工合ひ",), "fixed_mixed_noun"))

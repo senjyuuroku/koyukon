@@ -915,11 +915,14 @@ def _build_param_groups(
 
 _FOCUS_STREAMS = {
     "aozora_unfiltered_v8",
+    "aozora_unfiltered_v10",
     "imperial_diet_v9",
+    "imperial_diet_v10",
     "wikisource_non_aozora_v9",
     "synth_dual_pair",
     "contrast_v8",
     "contrast_v9",
+    "contrast_v10",
     "lattice_miss",
     "masked_dual_nat",
     "kyuji_shinkana",

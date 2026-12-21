@@ -5,10 +5,13 @@ routing threshold on dev, and verify accuracy agreement (>=99.9%) + CPU latency 
 from __future__ import annotations
 
 import argparse
+import ctypes
+import gc
 import json
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import onnxruntime as ort
@@ -38,6 +41,13 @@ console = Console()
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PROC_DIR = REPO_ROOT / "data" / "processed"
 BENCH_DIR = REPO_ROOT / "data" / "benchmark"
+
+
+def _malloc_trim() -> None:
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except OSError:
+        pass
 
 
 def _make_ort_session(onnx_path: Path, threads: int = 4) -> ort.InferenceSession:
@@ -150,6 +160,9 @@ def main() -> None:
     console.print(
         f"[green]Exported FP32 ONNX[/green] ({fp32_path.stat().st_size / 1e6:.1f} MB) in {time.time() - t0:.1f}s"
     )
+    del model, sample_tuple, sample_batch, encs
+    gc.collect()
+    _malloc_trim()
 
     # 2. Blockwise 8-bit MatMulNBits quantization (preserves >=99.7% FP32 parity & full 92% gold_v3!)
     from onnxruntime.quantization import matmul_nbits_quantizer
@@ -163,11 +176,11 @@ def main() -> None:
     console.print(
         f"[green]Quantized MatMulNBits 8-bit ONNX[/green] ({int8_path.stat().st_size / 1e6:.1f} MB) in {time.time() - t1:.1f}s"
     )
+    del q
+    gc.collect()
+    _malloc_trim()
 
-    # 3. Verify FP32 vs INT8 agreement + calibrate temperature & 98th-percentile risk threshold on dev
-    sess_fp32 = _make_ort_session(fp32_path, threads=args.threads)
-    sess_int8 = _make_ort_session(int8_path, threads=args.threads)
-
+    # 3. Verify FP32 vs INT8 agreement sequentially (never hold both sessions in RAM at once)
     dev_rows = [
         json.loads(line)
         for line in args.dev_file.open(encoding="utf-8")
@@ -176,19 +189,31 @@ def main() -> None:
     # Sample 600 representative dev rows for fast calibration & parity verification
     cal_rows = [r for r in dev_rows if r["profile"]["jion"] == "on"][:600]
 
+    encoded_cal: list[tuple[dict, Any, dict[str, torch.Tensor]]] = []
+    for r in cal_rows:
+        spans = build_lattice(r["modern"], PROFILE_STANDARD)
+        enc = encode(r["modern"], spans, PROFILE_STANDARD, store, tok, max_cands=args.max_cands)
+        if not enc.cands:
+            continue
+        encoded_cal.append((r, enc, collate_encoded([enc], pad_id=pad_id)))
+
+    sess_fp32 = _make_ort_session(fp32_path, threads=args.threads)
+    fp_logits_list: list[np.ndarray] = [
+        _run_ort_one(sess_fp32, batch)[0, : len(enc.cand_pos)].copy()
+        for _, enc, batch in encoded_cal
+    ]
+    del sess_fp32
+    gc.collect()
+    _malloc_trim()
+
+    sess_int8 = _make_ort_session(int8_path, threads=args.threads)
     agree = 0
     total_spans = 0
     dp_max_list: list[float] = []
     cal_logits: list[np.ndarray] = []
     cal_golds: list[int] = []
 
-    for r in cal_rows:
-        spans = build_lattice(r["modern"], PROFILE_STANDARD)
-        enc = encode(r["modern"], spans, PROFILE_STANDARD, store, tok, max_cands=args.max_cands)
-        if not enc.cands:
-            continue
-        batch = collate_encoded([enc], pad_id=pad_id)
-        l_fp = _run_ort_one(sess_fp32, batch)[0, : len(enc.cand_pos)]
+    for (r, enc, batch), l_fp in zip(encoded_cal, fp_logits_list, strict=True):
         l_i8 = _run_ort_one(sess_int8, batch)[0, : len(enc.cand_pos)]
 
         gold_by_a = {int(lb["amb_idx"]): lb["gold_form"] for lb in r["labels"]}
@@ -211,6 +236,9 @@ def main() -> None:
                 if gf in forms:
                     cal_logits.append(s_i8.astype(np.float64))
                     cal_golds.append(forms.index(gf))
+    del encoded_cal, fp_logits_list
+    gc.collect()
+    _malloc_trim()
 
     agreement = agree / max(total_spans, 1)
     p99_dp = float(np.percentile(dp_max_list, 99)) if dp_max_list else 0.0

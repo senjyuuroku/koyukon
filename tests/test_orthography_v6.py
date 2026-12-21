@@ -177,6 +177,10 @@ def test_meta_shinjitai_use_mention_guard() -> None:
         ("斯いいて去った。", "斯いひて去った。"),
         ("机に向うが頭がはっきりしない。", "机に向ふが頭がはっきりしない。"),
         ("母はおなかの工合い悪く留守だ。", "母はおなかの工合ひ惡く留守だ。"),
+        # v10 Daijirin4-verified OOD fixes
+        ("食物を多く用うる者は幸なり。", "食物を多く用ふる者は幸なり。"),
+        ("金額ばかりじやございませぬ。", "金額ばかりぢやございませぬ。"),
+        ("此の二欲につきていいし所のものは。", "此の二欲につきていひし所のものは。"),
     ],
 )
 def test_unfiltered_aozora_recall_and_precision_fixes(modern: str, expected: str) -> None:
