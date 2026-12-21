@@ -97,6 +97,9 @@ def main() -> None:
     parser.add_argument("--no-record", action="store_true")
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--max-cands", type=int, default=6)
+    parser.add_argument("--bits", type=int, default=8, choices=(4, 8), help="MatMulNBits quantization bits (8 or 4)")
+    parser.add_argument("--block-size", type=int, default=128, help="MatMulNBits block size (128 for 8-bit, 32/64 for 4-bit)")
+    parser.add_argument("--quantize-emb", action="store_true", help="Row-wise INT8 quantize large FP32 embedding Gather tables (~4x smaller)")
     parser.add_argument("--label", default="ModernBERT-ja-130m ONNX INT8 (CPU)")
     args = parser.parse_args()
 
@@ -169,21 +172,73 @@ def main() -> None:
     gc.collect()
     _malloc_trim()
 
-    # 2. Blockwise 8-bit MatMulNBits quantization (preserves >=99.7% FP32 parity & full 92% gold_v3!)
+    # 2. Blockwise MatMulNBits quantization (8-bit or 4-bit) + optional row-wise INT8 embedding quantization
     from onnxruntime.quantization import matmul_nbits_quantizer
 
     t1 = time.time()
     q = matmul_nbits_quantizer.MatMulNBitsQuantizer(
-        model=str(fp32_path), bits=8, block_size=128, is_symmetric=True, accuracy_level=4
+        model=str(fp32_path), bits=args.bits, block_size=args.block_size, is_symmetric=True, accuracy_level=4
     )
     q.process()
     q.model.save_model_to_file(str(int8_path), use_external_data_format=False)
     console.print(
-        f"[green]Quantized MatMulNBits 8-bit ONNX[/green] ({int8_path.stat().st_size / 1e6:.1f} MB) in {time.time() - t1:.1f}s"
+        f"[green]Quantized MatMulNBits {args.bits}-bit ONNX[/green] ({int8_path.stat().st_size / 1e6:.1f} MB) in {time.time() - t1:.1f}s"
     )
     del q
     gc.collect()
     _malloc_trim()
+
+    if args.quantize_emb:
+        import onnx
+        from onnx import TensorProto, helper, numpy_helper
+
+        t_emb = time.time()
+        om_emb = onnx.load(str(int8_path))
+        inits = {i.name: i for i in om_emb.graph.initializer}
+        new_nodes = []
+        n_rep = 0
+        for node in om_emb.graph.node:
+            if node.op_type == "Gather" and node.input[0] in inits:
+                init = inits[node.input[0]]
+                if (
+                    init.data_type == TensorProto.FLOAT
+                    and len(init.dims) == 2
+                    and init.dims[0] * init.dims[1] > 2_000_000
+                ):
+                    w = numpy_helper.to_array(init)
+                    scales = np.maximum(
+                        np.max(np.abs(w), axis=1, keepdims=True) / 127.0, 1e-8
+                    ).astype(np.float16)
+                    qw = np.clip(np.round(w / scales.astype(np.float32)), -127, 127).astype(np.int8)
+                    q_name = init.name + "_int8"
+                    s_name = init.name + "_scale"
+                    om_emb.graph.initializer.remove(init)
+                    om_emb.graph.initializer.append(numpy_helper.from_array(qw, name=q_name))
+                    om_emb.graph.initializer.append(numpy_helper.from_array(scales, name=s_name))
+                    idx_in = node.input[1]
+                    out_name = node.output[0]
+                    new_nodes.extend(
+                        [
+                            helper.make_node("Gather", [q_name, idx_in], [out_name + "_q"], axis=0),
+                            helper.make_node("Cast", [out_name + "_q"], [out_name + "_qf"], to=TensorProto.FLOAT),
+                            helper.make_node("Gather", [s_name, idx_in], [out_name + "_s"], axis=0),
+                            helper.make_node("Cast", [out_name + "_s"], [out_name + "_sf"], to=TensorProto.FLOAT),
+                            helper.make_node("Mul", [out_name + "_qf", out_name + "_sf"], [out_name]),
+                        ]
+                    )
+                    n_rep += 1
+                    continue
+            new_nodes.append(node)
+        del om_emb.graph.node[:]
+        om_emb.graph.node.extend(new_nodes)
+        onnx.save(om_emb, str(int8_path))
+        del om_emb, inits, new_nodes
+        gc.collect()
+        _malloc_trim()
+        console.print(
+            f"[green]Row-wise INT8 quantized {n_rep} embedding table(s)[/green] "
+            f"-> {int8_path.stat().st_size / 1e6:.1f} MB in {time.time() - t_emb:.1f}s"
+        )
 
     # 3. Verify FP32 vs INT8 agreement sequentially (never hold both sessions in RAM at once)
     dev_rows = [

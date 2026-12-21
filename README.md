@@ -71,7 +71,13 @@ Zero Aozora titles, zero Aozora authors, and zero training overlap (CPU, `9.5 ms
 
 ## Quickstart
 
-> **Symbolic Mode vs. Full Hybrid Mode:** Cloning this repo works immediately in **Symbolic Mode** (morphological & verb rules, curated 1→N kanji compounds, 470+ 交ぜ書き rules, WebUI, EPUB converter, browser extension). To enable full neural disambiguation (**Full Hybrid Mode**), unzip `koyukon-v11-models.zip` into the repo root (`checkpoints/onnx/` + `data/processed/`).
+> **Symbolic Mode vs. Model Packs:** Cloning this repo works immediately in **Symbolic Mode** (morphological & verb rules, curated 1→N kanji compounds, 470+ 交ぜ書き rules, WebUI, EPUB converter, browser extension). To enable full neural disambiguation (**Full Hybrid Mode**), unzip one of the portable model packs into the repo root (`checkpoints/onnx/` + `data/processed/`):
+>
+> | Pack | Zip Size | Neural Model(s) | Beyond-Aozora Held-Out | Unfiltered Aozora (50 Works) | CPU Speed |
+> |---|---:|---|---:|---:|---:|
+> | **`v11-mini`** | **60 MB** | Single distilled 30M Reranker (`37 MB`) | **97.47 F1** (`94.4%` 1→N) | **97.17 F1** | **1.4 ms/sent** |
+> | **`v11-lite`** | **142 MB** | Single distilled 130M (`131 MB`) | **97.72 F1** (`94.9%` 1→N) | **97.37 F1** | **4.9 ms/sent** |
+> | **`v11` (Full)** | **1.6 GB** | 3-Family Cascade (`130M → 310M + ruri-v3 + RoBERTa-Large`) | **97.75 F1** (`97.6%` 1→N) | **97.44 F1** (`100/100` `gold_v6`) | **9.5 ms/sent** |
 
 ### 1. Install & Verify
 
